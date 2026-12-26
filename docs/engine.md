@@ -11,6 +11,7 @@ It answers one question: *I am on this element and I press a direction; where do
 - **Root:** one per app. Holds the active focus and the zones.
 - **Zone:** a container that groups elements and can remember the last one focused. Zones can be nested.
 - **Candidate:** a focusable element in a zone, measured when needed.
+- **Card:** not a concept of the engine. A card with one action is an element; a card with several is a container, which can be a zone. It is never a field ([ADR-0011](adr/0011-cards-contain-elements.md)).
 - **Focus point:** the position inside the current element from which the next search starts.
 
 ## How the target is chosen

@@ -16,5 +16,6 @@ An ADR (Architecture Decision Record) captures a decision that is expensive to r
 | [0008](0008-w3c-reference.md) | CSS Spatial Navigation is our main reference | accepted |
 | [0009](0009-live-measurement.md) | Measure live and per zone, without a cache | accepted |
 | [0010](0010-boxes.md) | Items and zones are both boxes, and zones are declared | accepted |
+| [0011](0011-cards-contain-elements.md) | A card contains elements, and is never a field | accepted |
 
 **Statuses:** `proposed` or `deferred` → `accepted` → `superseded by ADR-n`. An accepted decision is not rewritten: if it changes, a new one supersedes it.

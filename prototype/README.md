@@ -1,12 +1,13 @@
 # Prototype
 
-Throwaway code to answer the questions in the [roadmap](../docs/roadmap.md). **Not the library.** No build step and nothing to install: open `index.html` in a browser.
+Throwaway code to answer the questions in the [roadmap](../docs/roadmap.md). **Not the library.** No build step and nothing to install: open `index.html` in a browser. The exception is `cards.html`, which uses the v0.1 source and needs `npm run dev`.
 
 | Page | What it is for |
 |---|---|
 | `index.html` | Move with the arrow keys and compare four engines on each key press |
 | `gallery.html` | Full page of cards of different sizes. Layouts are numbered, so an odd move can be reported and reproduced. Warns about cards that cannot be reached: try layout 4 with LRUD Spatial |
 | `items.html` | Cards that light up where each arrow would take you, built with `root.item()` |
+| `cards.html` | Cards with several elements, and two rules for the arrow keys inside a field. Open `/prototype/cards.html` with `npm run dev` |
 | `tests.html` | 16 geometry cases for the four engines, 22 behavior checks for ours, and reachability on 100 random layouts |
 | `bench.html` | Boxes read and time, with 500 and 5,000 elements |
 | `framework.html` | The same engine with Vue, loaded from a CDN |

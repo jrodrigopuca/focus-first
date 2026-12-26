@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Cards with several elements · focus-first prototype</title>
+<style>
+  :root { color-scheme:dark; --bg:#101216; --panel:#181b21; --line:#2c313b; --text:#eceff4; --dim:#a7b0bf; --focus:#ffd34d; --using:#6cc7ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 system-ui,sans-serif; }
+  header { padding:16px 28px; background:var(--panel); border-bottom:1px solid var(--line); }
+  h1 { font-size:20px; margin:0 0 8px; } h2 { font-size:18px; margin:0 0 auto; } a { color:#8ec5ff; }
+  fieldset { display:flex; flex-wrap:wrap; gap:6px 22px; border:0; margin:0; padding:0; } legend { float:left; padding:0; color:var(--dim); }
+  #rule { margin:8px 0 0; color:var(--dim); min-height:3em; max-width:110ch; }
+  #state { margin:0; padding:10px 28px; border-bottom:1px solid var(--line); font-weight:600; } #state.using { color:var(--using); }
+  main { display:grid; grid-template-columns:repeat(4,1fr); grid-auto-rows:220px; gap:22px; padding:24px 28px; }
+  article { display:flex; flex-direction:column; gap:12px; padding:16px; border-radius:14px; border:2px solid transparent; background:hsl(var(--hue) 35% 20%); }
+  article.wide { grid-column:span 2; } article.active { border-color:#fff8; background:hsl(var(--hue) 40% 26%); }
+  .actions { display:flex; gap:12px; } .actions > * { flex:1; }
+  article button, article input, article select, article textarea { min-width:0; width:100%; height:42px; padding:0 12px; font:inherit; color:#fff; background:#0d0f13; border:1px solid #fff5; border-radius:8px; }
+  article textarea { height:84px; padding:8px 12px; resize:none; } article input[type=range] { padding:0; }
+  article label { font-size:14px; }
+  :focus-visible, article :focus { outline:4px solid var(--focus); outline-offset:3px; }
+  article .waiting { caret-color:transparent; }
+  article .using { outline-color:var(--using); outline-style:double; outline-width:7px; }
+  @media (max-width:900px) { main { grid-template-columns:repeat(2,1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cards with several elements</h1>
+  <fieldset><legend>Inside a field, arrows:</legend>
+    <label><input type="radio" name="mode" value="a" checked> A · Leave at the edge of the text</label>
+    <label><input type="radio" name="mode" value="b"> B · Navigate until you press Enter</label>
+    <label><input type="radio" name="mode" value="today"> Today · Stay in the field</label>
+  </fieldset>
+  <p id="rule"></p>
+</header>
+<p id="state" role="status"></p>
+<main>
+  <article style="--hue:8" id="Crab"><h2>Crab</h2><div class="actions"><button>Play</button><button>Save</button></div></article>
+  <article style="--hue:215" id="Owl" class="wide"><h2>Owl · text</h2><form><label>Search<input type="search" value="night birds"></label></form><div class="actions"><button>Play</button><button>Save</button></div></article>
+  <article style="--hue:140" id="Fox"><h2>Fox</h2><div class="actions"><button>Open</button></div></article>
+  <article style="--hue:275" id="Llama"><h2>Llama · list</h2><label>Quality<select><option>Low</option><option selected>Medium</option><option>High</option><option>Best</option></select></label></article>
+  <article style="--hue:45" id="Bee"><h2>Bee · number</h2><label>Copies<input type="number" value="5"></label></article>
+  <article style="--hue:180" id="Whale" class="wide"><h2>Whale · slider</h2><label>Volume<input type="range" value="50" step="10"></label><div class="actions"><button>Mute</button><button>Reset</button></div></article>
+  <article style="--hue:320" id="Squid" class="wide"><h2>Squid · several lines</h2><label>Notes<textarea>First line
+Second line</textarea></label></article>
+  <article style="--hue:100" id="Frog"><h2>Frog</h2><div class="actions"><button>Play</button><button>Save</button></div></article>
+  <article style="--hue:240" id="Panda"><h2>Panda</h2><div class="actions"><button>Open</button></div></article>
+</main>
+<script type="module">
+/* Compares two rules for the arrow keys inside a field. Neither the engine nor the keyboard adapter has them: they are only here. */
+import { createFocusRoot } from '../src/index.ts';
+import { keyboard } from '../src/keyboard.ts';
+
+const $ = (s) => document.querySelector(s), main = $('main'), state = $('#state');
+const ARROWS = { ArrowUp:'up', ArrowDown:'down', ArrowLeft:'left', ArrowRight:'right' };
+const RULES = {
+  a: 'Arrows move the caret. Up and down leave a field of one line; left and right leave when the caret is at the edge. In several lines, they leave at the start or end of the text. Holding a key never leaves. The list and the slider keep their arrows: this rule does not solve them.',
+  b: 'Arrows always navigate, also over fields. Enter, or typing in a text field, starts using it. Escape ends it, and so does Enter except in several lines. A click starts using it at once, and so does Tab in text fields.',
+  today: 'The keyboard adapter of v0.1. Fields keep their arrows, so only Tab leaves them.',
+};
+const FIELD = 'input,select,textarea', TEXT = 'input:not([type=range]),textarea';
+
+// A card contains elements. It is a zone, never a field.
+const root = createFocusRoot(main);
+main.querySelectorAll('article').forEach((el) => {
+  const card = root.zone(el);
+  card.on('focus', () => el.classList.add('active'));
+  card.on('blur', () => el.classList.remove('active'));
+});
+
+const mode = () => $('[name=mode]:checked').value;
+let using = null, note = '';
+
+function use(el) {
+  using = el;
+  show();
+  if (el?.localName === 'select') try { el.showPicker(); } catch { /* older browsers: the arrows change the value */ }
+}
+function show() {
+  const el = root.active, field = el?.matches(FIELD), waiting = mode() === 'b' && field && using !== el;
+  main.querySelectorAll(FIELD).forEach((f) => { f.classList.toggle('waiting', waiting && f === el); f.classList.toggle('using', mode() === 'b' && f === using); });
+  state.classList.toggle('using', Boolean(field && !waiting));
+  state.textContent = !el ? 'Press an arrow key to start.' : `${el.closest('article').id} · ${el.labels?.[0]?.firstChild.textContent ?? el.textContent}: `
+    + (!field ? 'arrows navigate.' : waiting ? 'arrows navigate. Press Enter to use it.' : mode() === 'b' ? 'you are using it. Press Escape to finish.' : 'you are in the field.') + note;
+  note = '';
+}
+
+/** Whether an arrow has nothing left to do inside a text field (rule A). */
+function atEdge(el, dir) {
+  const vertical = dir === 'up' || dir === 'down';
+  if (vertical && el.localName === 'input') return true;
+  if (el.selectionStart === null) return false; // number fields do not say where the caret is
+  const edge = dir === 'up' || dir === 'left' ? 0 : el.value.length;
+  return el.selectionStart === edge && el.selectionEnd === edge;
+}
+
+// Before the adapter, which ignores what is already prevented.
+document.addEventListener('keydown', (e) => {
+  const el = e.target, dir = ARROWS[e.key];
+  if (!main.contains(el) || !el.matches(FIELD) || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+  if (mode() === 'a' && dir && el.matches(TEXT)) {
+    if (!atEdge(el, dir)) return;
+    e.preventDefault(); // also keeps numbers from changing
+    if (!e.repeat) root.move(dir);
+  } else if (mode() === 'b' && using !== el) {
+    if (dir) { e.preventDefault(); root.move(dir); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) use(el); }
+    else if (e.key.length === 1 && el.matches(TEXT)) use(el);
+    else if (e.key.length === 1) e.preventDefault();
+  } else if (mode() === 'b' && (e.key === 'Escape' || (e.key === 'Enter' && el.localName !== 'textarea'))) {
+    if (e.key === 'Escape' || el.localName === 'select') e.preventDefault();
+    use(null);
+  }
+}, true);
+
+main.addEventListener('pointerdown', (e) => { const el = e.target.closest('label')?.control ?? e.target; if (el.matches(FIELD)) { using = el; show(); } });
+// `dir` is null when focus arrives with Tab or a click.
+root.on('focus-change', ({ to, dir }) => { using = using === to || (!dir && to.matches(TEXT)) ? to : null; show(); });
+main.addEventListener('change', (e) => { if (e.target.localName === 'select') use(null); });
+main.addEventListener('submit', (e) => { e.preventDefault(); note = ` Searched for “${e.target.elements[0].value}”.`; show(); });
+document.querySelectorAll('[name=mode]').forEach((r) => { r.onchange = () => { $('#rule').textContent = RULES[mode()]; $('#Crab button').focus(); show(); }; });
+
+keyboard(root, { target: main });
+$('#rule').textContent = RULES[mode()];
+$('#Crab button').focus();
+</script>
+</body></html>
