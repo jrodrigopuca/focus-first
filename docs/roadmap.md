@@ -15,7 +15,7 @@ The engine comes first, fast and agnostic. Everything else waits. There are no d
 
 ## Phase 1: what the prototype must show
 
-Code to learn from, not to keep. **Status:** E1, E2 and E3 are done, with [written results](../prototype/README.md). E4 is pending.
+Code to learn from, not to keep. **Status:** all four are done, with [written results](../prototype/README.md). E4 was done with VoiceOver; NVDA is pending.
 
 | # | Experiment | If it fails |
 |---|---|---|

@@ -20,7 +20,7 @@ Performance targets are in the [engine budgets](engine.md#budgets).
 - After every arrow, the focused node of the accessibility tree is the element we moved to, also inside a shadow root.
 - `Tab` and `Shift+Tab` always get out, even from a zone that blocks every arrow.
 
-**None of this replaces a person with a screen reader.** The accessibility tree is what the browser tells the reader, not what the reader says. Passes with VoiceOver and NVDA are pending.
+**None of this replaces a person with a screen reader.** The accessibility tree is what the browser tells the reader, not what the reader says. With VoiceOver, moving through the cards of the demo with the arrow keys reads each one, for example "Crab, button" (checked by hand on 2026-12-26). NVDA is pending.
 
 ## Testing
 

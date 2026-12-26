@@ -79,6 +79,18 @@ Our screens have boxes, not points, so the proof covers their centers. Results i
 
 Chrome's guide recommends arrow-key navigation only inside composite widgets with suitable roles. On a TV, arrow keys are the only input and it makes sense across the whole app. **On ordinary pages Chrome's advice applies,** and our guides must say so.
 
+## Arrow keys in form fields
+
+How others let someone with only arrow keys leave a field:
+
+| Source | Text fields | Other controls |
+|---|---|---|
+| [CSS Spatial Navigation](https://drafts.csswg.org/css-spatial-nav-1/) | Arrows move the caret. When it cannot move any further that way, they move focus | – |
+| [Jetpack Compose](https://developer.android.com/develop/ui/compose/touch-input/focus/focus-in-text-fields) (Android) | The same: at the start or end, or on the last line, the next press leaves. On a TV, "back" closes the on-screen keyboard and then arrows leave | – |
+| [Sandstone](https://github.com/enactjs/sandstone/blob/develop/Input/InputFieldSpotlightDecorator.js) (LG) | Up and down always leave. Left and right leave with the caret at the edge. By default, a field is focused first and edited after pressing Enter | Up and down do not change number fields |
+| [Tizen](https://developer.samsung.com/smarttv/develop/guides/user-interaction/keyboardime.html) (Samsung) | The on-screen keyboard takes the arrows. Its "done" and "cancel" keys reach the page, which removes focus from the field | – |
+| [Windows](https://learn.microsoft.com/en-us/windows/apps/develop/input/gamepad-and-remote-interactions) (Xbox) | – | *Focus engagement*, for example in sliders: one button starts using the control and another one ends it |
+
 ## Distance formulas, for comparison
 
 ```

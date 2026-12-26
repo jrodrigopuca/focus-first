@@ -88,7 +88,7 @@ Passed: plain HTML, Vue and a button inside an open shadow root work with the sa
 
 ### E4 · Screen reader
 
-**Pending.** It must be done by hand with VoiceOver.
+Passed with VoiceOver, by hand, in the v0.1 demo: each card is read when focus arrives, for example "Crab, button". NVDA is pending.
 
 ## Not covered
 
