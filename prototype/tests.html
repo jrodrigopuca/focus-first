@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Test cases · focus-first prototype</title>
+<link rel="stylesheet" href="style.css">
+<style>#area{position:relative;width:1000px;height:700px;border:1px solid var(--line);margin-top:24px;overflow:hidden}#area button{position:absolute;padding:0;border:0;font-size:11px}</style></head>
+<body><div class="page">
+<h1>Test cases</h1><p>Expected targets were written before running the engines. <a href="index.html">Back</a></p>
+<h2>Geometry: where does each engine go?</h2><table><thead><tr><th>Case</th><th>Expected</th><th>Ours</th><th>Draft alone</th><th>Chrome's guide</th><th>LRUD Spatial</th></tr></thead><tbody id="geo"></tbody></table>
+<h2 style="margin-top:28px">Engine behavior</h2><table><tbody id="beh"></tbody></table><h2 style="margin-top:28px">Can every element be reached?</h2><p>100 random layouts, exploring every combination of moves from the first element.</p><table><thead><tr><th>Engine</th><th>Unreachable elements</th><th>Only one way in</th><th>Average steps</th><th>Moves that can be undone</th></tr></thead><tbody id="reach"></tbody></table><div id="area"></div></div>
+<script src="lrud-loader.js"></script><script src="vendor/lrud-spatial/lrud.min.js"></script><script src="engine.js"></script><script src="reach.js"></script>
+<script>
+const area = document.querySelector('#area');
+const build = (boxes, parent = area) => Object.fromEntries(Object.entries(boxes).map(([n, [x, y, w, h]]) => {
+  const b = document.createElement('button'); b.textContent = n; b.id = n;
+  b.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`; parent.append(b); return [n, b];
+}));
+// Every engine listens to the same container: dispose the previous ones before each case.
+const live = [], create = FF.createFocusRoot;
+FF.createFocusRoot = (...args) => { const r = create(...args); live.push(r); return r; };
+const reset = () => { live.splice(0).forEach((r) => r.dispose()); area.innerHTML = ''; };
+const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+const LKMN = (dy) => ({ L:[0,0,600,80], K:[0,120,180,80], M:[210,120 - dy,180,80], N:[420,120,180,80] });
+
+// [name, boxes, start, keys, expected]
+const GEOMETRY = [
+  ['Up and back down, from K', LKMN(0), 'K', 'up down', 'K'],
+  ['Up and back down, from M', LKMN(0), 'M', 'up down', 'M'],
+  ['Up and back down, from N', LKMN(0), 'N', 'up down', 'N'],
+  ['Same from N, with M 5 px closer', LKMN(5), 'N', 'up down', 'N'],
+  ['Sideways and back, tall element', { T:[0,0,100,500], A:[140,0,100,140], B:[140,180,100,140], C:[140,360,100,140] }, 'C', 'left right', 'C'],
+  ['Neighbor in a row', { A:[0,0,100,60], B:[120,0,100,60], C:[240,0,100,60], D:[120,80,100,60] }, 'A', 'right', 'B'],
+  ['Regular grid, down', { A:[0,0,100,60], B:[120,0,100,60], C:[0,80,100,60], D:[120,80,100,60] }, 'B', 'down', 'D'],
+  ['Row with different heights', { A:[0,40,100,60], B:[120,0,100,140], C:[240,40,100,60] }, 'A', 'right right', 'C'],
+  ['Close but 10 px aside, or far straight ahead', { A:[100,0,100,60], near:[210,80,100,60], far:[100,560,100,60] }, 'A', 'down', 'near'],
+  ['Slightly aside, or in the same row further away', { A:[0,100,100,60], aside:[120,170,100,60], row:[360,100,100,60] }, 'A', 'right', 'row'],
+  ['Only a diagonal candidate', { A:[0,0,100,60], B:[300,300,100,60] }, 'A', 'down', 'B'],
+  ['Nothing that way', { A:[200,200,100,60], B:[0,0,100,60] }, 'A', 'down', 'A'],
+  ['Partly overlapping cards', { A:[0,0,200,120], B:[150,40,200,120], C:[300,80,200,120] }, 'A', 'right', 'B'],
+  ['Button inside a focusable card', { card:[0,0,300,200], inner:[100,120,100,40], next:[0,240,300,60] }, 'card', 'down', 'inner'],
+  ['Small element right below a wide one, others further down', { Big:[170,0,480,140], A:[170,160,150,60], B:[340,240,150,60], C:[0,240,320,60] }, 'Big', 'down', 'A'],
+  ['Edges that touch', { A:[0,0,100,60], B:[100,0,100,60], C:[200,0,100,60] }, 'A', 'right', 'B'],
+];
+const BEHAVIOR = {
+  async 'item: neighbor() says where each arrow goes, also after a card moves, without moving focus'() {
+    const e = build({ L:[0,0,600,80], K:[0,100,180,80], M:[210,100,180,80], N:[420,100,180,80] }), r = FF.createFocusRoot(area, { roving:false });
+    let same = 0, moves = 0;
+    const check = () => { for (const el of Object.values(e)) for (const d of ['up','down','left','right']) { el.focus(); const to = r.item(el).neighbor(d), still = r.active === el; r.move(d); moves++; if (still && (to ? to.element : el) === r.active) same++; } };
+    check(); e.N.style.top = '300px'; check();
+    e.L.focus(); e.N.style.top = '100px'; e.N.focus(); r.move('up'); // the focus point is still above N
+    return same === moves && moves === 32 && r.item(e.L).neighbor('down') === r.item(e.N);
+  },
+  async 'item: focus and blur say which arrow was used, distanceTo() measures between edges, and dispose() stops it all'() {
+    const e = build({ A:[0,0,100,60], B:[130,100,100,60] }), r = FF.createFocusRoot(area, { roving:false }), a = r.item(e.A), b = r.item(e.B), log = [];
+    a.on('blur', ({ dir }) => log.push('A blur ' + dir)); b.on('focus', ({ item, dir }) => log.push((item === b ? 'B' : '?') + ' focus ' + dir));
+    e.A.focus(); r.move('down'); const moved = b.focused && !a.focused; e.A.focus(); e.B.focus(); r.dispose(); e.A.focus(); e.B.focus();
+    return moved && log.join() === 'A blur down,B focus down,A blur null,B focus null' && a.distanceTo(b) === 50 && b.distanceTo(a) === 50 && a.distanceTo(a) === 0;
+  },
+  async 'A zone with the cone score reaches a card that our rule leaves out, and warnUnreachable suggests it'() {
+    build({ Frog:[315,91,59,37], Tiger:[777,28,72,69], Crab:[582,147,100,36], Horse:[406,226,81,202], Bee:[759,236,108,82] });
+    const ours = FF.createFocusRoot(area, { roving:false }).explore();
+    const withCone = FF.createFocusRoot(document.body, { roving:false }); withCone.zone(area, { score: FF.cone });
+    return ours.unreachable.length === 1 && ours.coneZones[0] === area && withCone.explore({ from: area.firstElementChild }).unreachable.every((el) => !area.contains(el));
+  },
+  async 'A card that nobody would choose is still reached (free:2180 in the lab)'() {
+    const e = build({ Dolphin:[402,1,381,144], Penguin:[837,89,61,95], Turtle:[312,162,77,46], Llama:[620,266,97,44], Squid:[451,325,93,176], Rooster:[805,333,136,101] });
+    const r = FF.createFocusRoot(area, { roving:false }); e.Dolphin.focus(); r.move('down'); return r.active === e.Llama && r.explore().unreachable.length === 0;
+  },
+  async 'At the end of a row, "right" does nothing and reports it. An element without another way in is still reached'() {
+    const e = build({ A:[0,0,100,60], B:[120,0,100,60], C:[240,0,100,60], D:[0,80,100,60], E:[120,80,100,60] });
+    let r = FF.createFocusRoot(area, { roving:false }), edges = 0; r.on('navnotarget', () => edges++); e.E.focus();
+    const stays = r.move('right') === false && r.active === e.E && edges === 1;
+    reset(); const f = build({ A:[0,0,100,60], Alone:[200,100,100,60] });
+    r = FF.createFocusRoot(area, { roving:false }); f.A.focus(); r.move('right'); return stays && r.active === f.Alone;
+  },
+  async 'With an incomplete last row, "down" goes to the last card of the grid'() {
+    const grid = document.createElement('div'), below = document.createElement('div');
+    grid.style.cssText = 'position:absolute;left:0;top:0;width:500px;height:130px'; below.style.cssText = 'position:absolute;left:0;top:150px;width:500px;height:60px'; area.append(grid, below);
+    const e = { ...build({ A:[0,0,100,60], B:[120,0,100,60], C:[240,0,100,60], D:[360,0,100,60], Last:[0,70,100,60] }, grid), ...build({ Next:[360,0,100,60] }, below) };
+    const r = FF.createFocusRoot(area, { roving:false }); r.zone(grid); r.zone(below); e.D.focus(); r.move('down'); return r.active === e.Last;
+  },
+  async 'Focus leaves a zone for something straight ahead, instead of going aside inside it'() {
+    const scene = (inside) => {
+      reset(); const e = {}, zone = (x, w) => { const z = document.createElement('div'); z.style.cssText = `position:absolute;left:${x}px;top:0;width:${w}px;height:300px`; area.append(z); return z; };
+      const a = zone(0, 300), b = zone(320, 200); Object.assign(e, build({ From:[0,200,100,60], Aside:[180,60,100,60], ...(inside && { Ahead:[180,200,100,60] }) }, a), build({ Out:[20,200,100,60] }, b));
+      const r = FF.createFocusRoot(area, { roving:false }); r.zone(a); r.zone(b); let edges = 0; r.on('navnotarget', () => edges++); e.From.focus(); r.move('right'); return [r.active, edges, e];
+    };
+    const [x, n, e] = scene(false), [y, m, f] = scene(true);
+    return x === e.Out && n === 1 && y === f.Ahead && m === 0;
+  },
+  async 'Rounding does not decide a tie: in the middle of a gap, DOM order wins'() {
+    return [-0.02, 0, 0.02].every((d) => {
+      reset(); const e = build({ W:[0,0,216,60], A:[0,80,100,60], B:[116 + d,80,100,60] });
+      const r = FF.createFocusRoot(area, { roving:false }); e.W.focus(); r.move('down'); return r.active === e.A;
+    });
+  },
+  async 'explore() lists what cannot be reached, without moving focus or emitting events'() {
+    const e = build({ A:[0,0,100,60], Out:[0,200,100,60] });
+    const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:0;top:80px;width:300px;height:80px'; area.append(box); Object.assign(e, build({ In1:[0,0,100,60], In2:[120,0,100,60] }, box));
+    const r = FF.createFocusRoot(area, { roving:false }); r.zone(box, { block:['up','down','left','right'] });
+    e.In1.focus(); let events = 0; ['focus-change','navnotarget','navbeforefocus'].forEach((t) => r.on(t, () => events++));
+    const x = r.explore(), y = r.explore({ from:e.A });
+    return x.complete && x.unreachable.length === 2 && x.unreachable.includes(e.A) && x.unreachable.includes(e.Out) && y.unreachable.length === 1 && y.unreachable[0] === e.Out && events === 0 && r.active === e.In1;
+  },
+  async 'A small element stays reachable next to a tall zone'() {
+    const e = build({ Tall:[0,0,150,220], Big:[170,0,480,140], Top:[670,0,310,60], Mid:[670,80,310,60], A:[170,160,150,60], C:[0,240,320,60], D:[340,240,150,60] });
+    const bar = document.createElement('div'); bar.style.cssText = 'position:absolute;left:670px;top:160px;width:310px;height:140px'; area.append(bar); Object.assign(e, build({ Cut:[8,8,90,124], Copy:[108,8,90,124] }, bar));
+    const r = FF.createFocusRoot(area, { roving:false }); r.zone(bar); return REACH.explore(r, Object.values(e), e.Big).unreachable.length === 0;
+  },
+  async 'Hidden, invisible and disabled elements are skipped'() {
+    const e = build({ A:[0,0,100,60], B:[120,0,100,60], C:[240,0,100,60], D:[360,0,100,60], E:[480,0,100,60] });
+    e.B.style.display = 'none'; e.C.style.visibility = 'hidden'; e.D.disabled = true;
+    const r = FF.createFocusRoot(area); e.A.focus(); r.move('right'); return r.active === e.E;
+  },
+  async 'A zone remembers its last element'() {
+    const { a, b, r } = twoRails({ remember:true }); a.a1.focus(); b.b3.focus(); a.a1.focus(); r.move('down'); return r.active === b.b3;
+  },
+  async 'Without memory, a zone is entered straight ahead'() {
+    const { a, b, r } = twoRails({}); b.b3.focus(); a.a2.focus(); r.move('down'); return r.active === b.b2;
+  },
+  async 'Leaving a zone measures sibling zones as single boxes'() {
+    const { a, r } = twoRails({ remember:true }); a.a1.focus();
+    const { boxes } = FF.countBoxes(() => r.find('down')); return boxes === 1 + 2 + 1 + 3; // origin, own row, sibling zone, its items
+  },
+  async 'block keeps focus in the zone'() {
+    const { a, r } = twoRails({ block:['down'] }, true); a.a1.focus(); return r.move('down') === false && r.active === a.a1;
+  },
+  async 'navnotarget can stop the climb'() {
+    const { a, r } = twoRails({}); a.a1.focus(); r.on('navnotarget', (e) => e.preventDefault()); return r.move('down') === false && r.active === a.a1;
+  },
+  async 'navbeforefocus can cancel or redirect'() {
+    const e = build({ A:[0,0,100,60], B:[120,0,100,60], C:[240,0,100,60] }); const r = FF.createFocusRoot(area); e.A.focus();
+    r.on('navbeforefocus', (ev) => { ev.preventDefault(); e.C.focus(); }); r.move('right'); return r.active === e.C;
+  },
+  async 'If the focused element is removed, the search starts from its last box'() {
+    const e = build({ A:[0,0,100,60], B:[120,0,100,60], C:[240,0,100,60] }); const r = FF.createFocusRoot(area);
+    e.B.focus(); await frame(); e.B.remove(); r.move('right'); return r.active === e.C;
+  },
+  async 'An element inside an open shadow root is reachable, and can be left'() {
+    const e = build({ A:[0,0,100,60], C:[240,0,100,60] }); const host = document.createElement('div'); area.append(host);
+    const inner = document.createElement('button'); inner.style.cssText = 'position:absolute;left:120px;top:0;width:100px;height:60px'; host.attachShadow({ mode:'open' }).append(inner);
+    const r = FF.createFocusRoot(area); e.A.focus(); r.move('right'); const reached = r.active === inner; r.move('right'); return reached && r.active === e.C;
+  },
+  async 'One Tab stop per zone, following focus'() {
+    const { a, b, r } = twoRails({}); a.a2.focus(); const stops = [...area.querySelectorAll('[tabindex="0"]')]; return stops.length === 2 && stops[0] === a.a2 && r.active === a.a2;
+  },
+  async 'focus() resets the focus point to the center'() {
+    const e = build(LKMN(0)); const r = FF.createFocusRoot(area); e.N.focus(); r.move('up'); e.K.focus(); e.L.focus(); r.move('down'); return r.active === e.M;
+  },
+  async 'Arrow keys stay with text fields'() {
+    const e = build({ B:[240,0,100,60] }); const i = document.createElement('input'); area.append(i); const r = FF.createFocusRoot(area); const stop = FF.keyboard(r); i.focus();
+    i.dispatchEvent(new KeyboardEvent('keydown', { key:'ArrowRight', bubbles:true, cancelable:true })); stop(); return r.active === i && Boolean(e.B);
+  },
+};
+function twoRails(options, onlyFirst) {
+  const make = (id, y) => { const d = document.createElement('div'); d.style.cssText = `position:absolute;left:0;top:${y}px;width:400px;height:60px`; area.append(d); return [d, build({ [id + 1]:[0,0,100,60], [id + 2]:[120,0,100,60], [id + 3]:[240,0,100,60] }, d)]; };
+  const [da, a] = make('a', 0), [db, b] = make('b', 80), r = FF.createFocusRoot(area);
+  r.zone(da, options); r.zone(db, onlyFirst ? {} : options); return { a, b, r };
+}
+(async () => {
+  const results = { geometry:[], behavior:[] };
+  for (const [name, boxes, start, keys, expected] of GEOMETRY) {
+    const got = {};
+    for (const id of ['ours','draft','chrome','lrud']) {
+      reset(); const e = build(boxes); const r = FF.createFocusRoot(area, { strategy:id, roving:false });
+      e[start].focus(); keys.split(' ').forEach((k) => r.move(k)); got[id] = r.active && r.active.id; r.dispose();
+    }
+    results.geometry.push({ name, expected, ...got });
+    document.querySelector('#geo').insertAdjacentHTML('beforeend', `<tr><td>${name}</td><td>${expected}</td>${Object.values(got).map((g) => `<td class="${g === expected ? 'pass' : 'fail'}">${g === expected ? '✓' : '✗'} ${g}</td>`).join('')}</tr>`);
+  }
+  for (const [name, run] of Object.entries(BEHAVIOR)) {
+    reset(); let ok; try { ok = await run(); } catch (err) { ok = false; console.error(name, err); }
+    results.behavior.push({ name, ok });
+    document.querySelector('#beh').insertAdjacentHTML('beforeend', `<tr><td>${name}</td><td class="${ok ? 'pass' : 'fail'}">${ok ? '✓ pass' : '✗ fail'}</td></tr>`);
+  }
+  results.reach = [];
+  for (const [id, name] of [['ours','Ours'],['draft','Draft alone'],['chrome',"Chrome's guide"],['lrud','LRUD Spatial']]) {
+    const N = 100; let total = 0, lost = 0, one = 0, steps = 0, undone = 0;
+    for (let s = 1; s <= N; s++) {
+      reset(); const els = Object.values(build(REACH.randomLayout(s))), r = FF.createFocusRoot(area, { strategy:id, roving:false }), x = REACH.explore(r, els, els[0]);
+      total += els.length; lost += x.unreachable.length; one += [...x.from.values()].filter((f) => f.size === 1).length; undone += x.undone / N;
+      steps += [...x.steps.values()].reduce((a, b) => a + b, 0) / x.steps.size / N; r.dispose();
+    }
+    results.reach.push({ id, total, lost, one, steps:+steps.toFixed(2), undone:Math.round(undone * 100) });
+    document.querySelector('#reach').insertAdjacentHTML('beforeend', `<tr><td>${name}</td><td>${lost} of ${total}</td><td>${one}</td><td>${steps.toFixed(2)}</td><td>${Math.round(undone * 100)} %</td></tr>`);
+    await frame();
+  }
+  reset(); area.hidden = true; window.__results = results;
+})();
+</script></body></html>

@@ -1,0 +1,49 @@
+[← Index](../README.md)
+
+# Open questions
+
+When one is resolved, record the answer here and update the affected document or ADR.
+
+## Answered (2026-12-26)
+
+| Id | Question | Answer |
+|---|---|---|
+| P-01 | Goal | An open, agnostic library that makes development easier; TV first, other devices later |
+| P-02 | Which TV to test on | Later. No vendor-specific logic for now |
+| P-03 | Schedule | No deadlines |
+| P-04 | v0.1 scope | The spatial navigation engine, optimized ([ADR-0006](adr/0006-v01-scope.md)) |
+| P-05 | Name | `focus-first`, because developers will find it more easily |
+| P-09 | License | MIT |
+| — | How to optimize | Measure live and per zone, without a cache ([ADR-0009](adr/0009-live-measurement.md)) |
+| — | Main reference | CSS Spatial Navigation, with every deviation documented ([ADR-0008](adr/0008-w3c-reference.md)) |
+| P-10 | Language | API and documentation in English |
+
+**About the name:** `focus-first` was not published on npm on 2026-12-26. npm may reject a name for being too similar to another, which is only known when publishing. People looking for this usually search for "spatial navigation", so those words belong in the package description and keywords.
+
+## Answered by the prototype
+
+Details in the [prototype results](../prototype/README.md).
+
+| Id | Question | Answer |
+|---|---|---|
+| P-07 | How much better is our engine than LRUD Spatial? | It returns to the origin, and with zones it reads up to 50 times fewer boxes. Without zones there is no speed advantage |
+| P-08 | Do the draft's weights give the expected target? | Yes, in all 16 cases, and changing them moves the lab results by about 1 % |
+| P-17 | Can some elements be impossible to reach with arrow keys? | Almost never: 1 in 322,114 elements in the [lab](../lab/README.md), against 356 before its improvements. It can also happen with `block`, so a development warning points them out |
+| P-18 | What makes a rule good? | Reaching every element in as few moves as possible. Being able to undo a move is not a goal |
+| P-19 | Can zones need fewer moves without measuring the whole page? | Yes: left and right leave them for something straight ahead (D9). In irregular panels the obvious arrows work 97.5 % of the time, reading 14 boxes instead of 68 |
+| P-21 | In a grid with an incomplete last row, where does "down" go from the last column? | To the last card of the grid |
+| P-20 | From the last card of a row, what does "right" do? | Nothing: it is the end of the row (D10) |
+| P-11 | Are the performance budgets met? | With zones, yes. With 500 elements in one zone, narrowly missed. Untested on slow devices |
+
+## Still open
+
+| Id | Question | How to answer it |
+|---|---|---|
+| P-13 | Does the focus point always feel natural? | By hand, in `prototype/index.html`. The first session found an element that was hard to reach, now fixed |
+| P-14 | Do we need a simple way to set a target by hand, like `nav-up` or Android's `nextFocusUp`? | No case needed it so far. Decide with real layouts |
+| P-15 | How do new elements join the single `Tab` stop: a `refresh()` method, or automatically? | Before closing the API |
+| P-16 | Does a screen reader announce focus properly? | E4, by hand with VoiceOver |
+
+## Deferred
+
+P-06 (Web Components on TV) and P-12 ("back" on glasses) depend on specific [platforms](platforms.md).

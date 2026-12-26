@@ -1,0 +1,9 @@
+:root { color-scheme: dark; --bg:#101216; --panel:#181b21; --line:#2c313b; --text:#eceff4; --dim:#9aa3b2; --focus:#ffd34d; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 system-ui,sans-serif; }
+a { color:#8ec5ff; }
+h1 { font-size:20px; margin:0 0 4px; } h2 { font-size:15px; margin:0 0 10px; color:var(--dim); font-weight:600; }
+p { margin:0 0 12px; color:var(--dim); }
+table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; } th,td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); font-size:14px; } th { color:var(--dim); font-weight:600; }
+.page { max-width:1100px; margin:0 auto; padding:24px; }
+.pass { color:#7ddf93; } .fail { color:#ff8b7e; }

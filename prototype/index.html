@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>focus-first prototype</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { display:grid; grid-template-columns:minmax(0,1fr) 400px; height:100vh; overflow:hidden; }
+  #stage { overflow:auto; padding:28px; scroll-padding:28px; }
+  aside { background:var(--panel); border-left:1px solid var(--line); padding:20px; overflow:auto; }
+  section { margin-bottom:32px; }
+  .item { background:#232833; color:var(--text); border:1px solid var(--line); border-radius:8px; font:inherit; font-size:15px; padding:8px; cursor:pointer; }
+  .item:disabled { opacity:.35; cursor:default; }
+  .item:focus { outline:4px solid var(--focus); outline-offset:3px; }
+  .trio { display:grid; grid-template-columns:repeat(3,1fr); gap:24px; }
+  .wide { width:100%; height:80px; margin-bottom:24px; } .trio .item { height:80px; }
+  .rail { display:flex; gap:16px; overflow:hidden; padding:8px; scroll-padding:8px; margin:0 -8px; }
+  .rail .item { flex:none; height:110px; }
+  .irregular { display:grid; grid-template-columns:repeat(6,1fr); grid-auto-rows:64px; gap:16px; }
+  .irregular .tall { grid-row:span 3; } .irregular .big { grid-column:span 3; grid-row:span 2; } .irregular .two { grid-column:span 2; }
+  .toolbar { grid-column:span 2; display:flex; gap:8px; border:1px dashed var(--line); border-radius:8px; padding:8px; } .toolbar .item { flex:1; }
+  fieldset { border:1px solid var(--line); border-radius:8px; margin:0 0 16px; padding:10px 12px; } legend { color:var(--dim); font-size:14px; } label { display:block; font-size:14px; padding:3px 0; }
+  tr.differs td { background:#3a2f16; }
+  .key { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; }
+  .mark { position:fixed; pointer-events:none; border:3px dashed; border-radius:10px; z-index:2; }
+  #dot { position:fixed; width:12px; height:12px; margin:-6px; border-radius:50%; background:var(--focus); border:2px solid #000; pointer-events:none; z-index:3; }
+</style>
+</head>
+<body>
+<main id="stage">
+  <section><h2>Wide element above three narrow ones</h2>
+    <button class="item wide">L</button>
+    <div class="trio"><button class="item">K</button><button class="item">M</button><button class="item">N</button></div>
+  </section>
+  <section><h2>Rows of cards</h2><div class="rail" data-name="Film" data-width="230"></div></section>
+  <section><div class="rail" data-name="Series" data-width="150"></div></section>
+  <section><div class="rail" data-name="Music" data-width="190"></div></section>
+  <section><h2>Irregular area</h2>
+    <div class="irregular">
+      <button class="item tall">Tall</button><button class="item big">Big</button><button class="item two">Two</button>
+      <button class="item">One</button><shadow-button></shadow-button>
+      <button class="item">Small A</button><button class="item" style="visibility:hidden">Hidden</button><button class="item" disabled>Disabled</button><div class="toolbar"><button class="item">Cut</button><button class="item">Copy</button><button class="item">Paste</button></div>
+      <button class="item two">Two B</button><button class="item">Small B</button><button class="item" style="grid-column:6">Corner</button>
+    </div>
+  </section>
+</main>
+<aside>
+  <h1>focus-first prototype</h1>
+  <p>Click an element, then use the arrow keys. The dot is the focus point. Dashed boxes show where the other engines would have gone.</p>
+  <fieldset><legend>Engine that moves focus</legend><div id="engines"></div></fieldset>
+  <fieldset><legend>Options</legend>
+    <label><input type="checkbox" id="remember"> Rows remember their last element</label>
+    <label><input type="checkbox" id="marks" checked> Show where the others would go</label>
+  </fieldset>
+  <table aria-live="off"><thead><tr><th>Last key: <span id="key">none</span></th><th>Target</th><th>Boxes</th></tr></thead><tbody id="rows"></tbody></table>
+  <p id="summary" style="margin-top:12px"></p>
+  <p><a href="gallery.html">Full-page gallery</a> · <a href="items.html">Neighbors</a> · <a href="tests.html">Test cases</a> · <a href="bench.html">Benchmark</a> · <a href="framework.html">With a framework</a></p>
+</aside>
+<div id="dot" hidden></div>
+<script src="lrud-loader.js"></script><script src="vendor/lrud-spatial/lrud.min.js"></script><script src="engine.js"></script>
+<script>
+const $ = (s) => document.querySelector(s), stage = $('#stage');
+const ENGINES = { ours:['Ours (draft + focus point)','#ffd34d'], draft:['W3C draft alone','#7db7ff'], chrome:["Chrome's guide",'#7ddf93'], lrud:['BBC LRUD Spatial','#ff8fc7'] };
+
+customElements.define('shadow-button', class extends HTMLElement {
+  connectedCallback() {
+    this.attachShadow({ mode:'open' }).innerHTML = `<style>button{width:100%;height:100%;background:#2b2440;color:#eceff4;border:1px solid #57488a;border-radius:8px;font:inherit}button:focus{outline:4px solid #ffd34d;outline-offset:3px}</style><button>Shadow</button>`;
+  }
+});
+document.querySelectorAll('.rail').forEach((rail) => {
+  for (let i = 1; i <= 14; i++) {
+    const b = document.createElement('button');
+    b.className = 'item'; b.textContent = `${rail.dataset.name} ${i}`; b.style.width = `${rail.dataset.width}px`;
+    rail.append(b);
+  }
+});
+document.querySelectorAll('.item').forEach((el, i) => { el.id = `item-${i}`; });
+
+// Roving tabindex is off here: LRUD Spatial ignores tabindex="-1".
+const root = FF.createFocusRoot(stage, { roving:false });
+const rails = [...document.querySelectorAll('.rail')].map((el) => root.zone(el, {}));
+root.zone($('.toolbar'), {});
+
+let driver = 'ours';
+for (const [id, [name, color]] of Object.entries(ENGINES)) {
+  $('#engines').insertAdjacentHTML('beforeend', `<label><input type="radio" name="engine" value="${id}" ${id === driver ? 'checked' : ''}> <span class="key" style="background:${color}"></span>${name}</label>`);
+}
+$('#engines').addEventListener('change', (e) => { driver = e.target.value; root.strategy = driver; e.target.blur(); });
+$('#remember').addEventListener('change', (e) => {
+  rails.forEach((z) => { z.options.remember = e.target.checked; z.element.classList.toggle('lrud-container', e.target.checked); });
+  e.target.blur();
+});
+
+const label = (el) => (el ? el.textContent.trim() : '—');
+let marks = [], moves = 0, agreements = 0;
+function preview(dir) {
+  // LRUD writes data-focus while searching: restore it so that a preview changes nothing.
+  const saved = rails.map((z) => z.element.getAttribute('data-focus'));
+  const out = {};
+  for (const id of Object.keys(ENGINES)) {
+    const { result, boxes } = FF.countBoxes(() => root.find(dir, id));
+    out[id] = { el: result && result.el, boxes };
+  }
+  rails.forEach((z, i) => (saved[i] === null ? z.element.removeAttribute('data-focus') : z.element.setAttribute('data-focus', saved[i])));
+  return out;
+}
+function show(dir, found) {
+  const chosen = found[driver].el;
+  $('#key').textContent = dir;
+  $('#rows').innerHTML = Object.entries(found).map(([id, f]) =>
+    `<tr class="${f.el !== chosen ? 'differs' : ''}"><td><span class="key" style="background:${ENGINES[id][1]}"></span>${ENGINES[id][0]}</td><td>${label(f.el)}</td><td>${f.boxes}</td></tr>`).join('');
+  moves++; if (Object.values(found).every((f) => f.el === chosen)) agreements++;
+  $('#summary').textContent = `All four agreed on ${agreements} of ${moves} key presses.`;
+  marks.forEach((m) => m.remove()); marks = [];
+  if ($('#marks').checked) for (const [id, f] of Object.entries(found)) if (f.el && f.el !== chosen) {
+    const r = f.el.getBoundingClientRect(), m = document.createElement('div'), grow = 4 + 4 * Object.keys(ENGINES).indexOf(id);
+    m.className = 'mark';
+    m.style.cssText = `left:${r.x - grow}px;top:${r.y - grow}px;width:${r.width + 2 * grow}px;height:${r.height + 2 * grow}px;border-color:${ENGINES[id][1]}`;
+    document.body.append(m); marks.push(m);
+  }
+}
+function drawPoint() { const p = root.active && root.point; $('#dot').hidden = !p; if (p) $('#dot').style.cssText = `left:${p.x}px;top:${p.y}px`; }
+
+let pending = null;
+stage.addEventListener('keydown', (e) => {
+  const dir = { ArrowUp:'up', ArrowDown:'down', ArrowLeft:'left', ArrowRight:'right' }[e.key];
+  if (dir && root.active) pending = [dir, preview(dir)];
+}, true);
+FF.keyboard(root);
+document.addEventListener('keydown', () => { if (pending) { show(...pending); pending = null; } drawPoint(); });
+root.on('focus-change', () => requestAnimationFrame(drawPoint));
+stage.addEventListener('scroll', () => { marks.forEach((m) => m.remove()); marks = []; drawPoint(); }, true);
+root.focus($('.wide'));
+</script>
+</body></html>

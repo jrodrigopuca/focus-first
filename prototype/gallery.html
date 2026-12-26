@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Gallery · focus-first prototype</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { height:100vh; display:grid; grid-template:minmax(0,1fr) auto / minmax(0,1fr); }
+  #stage { overflow:auto; padding:28px; scroll-padding:28px; }
+  #grid { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); grid-auto-rows:92px; gap:16px; }
+  .card { min-width:0; border:0; border-radius:10px; padding:10px; font:600 16px/1.2 system-ui,sans-serif; color:#fff; background:hsl(var(--hue) 38% 30%); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; cursor:pointer; }
+  .card span { font-size:26px; line-height:1; } .card.large { font-size:24px; } .card.large span { font-size:52px; }
+  .card:focus { outline:5px solid var(--focus); outline-offset:3px; background:hsl(var(--hue) 45% 42%); }
+  .card.unreachable { outline:4px dashed #ff6b6b; outline-offset:-4px; }
+  #check { white-space:nowrap; } #check.bad { color:#ff8f8f; }
+  footer { display:flex; gap:16px; align-items:center; padding:12px 28px; background:var(--panel); border-top:1px solid var(--line); font-size:14px; }
+  footer button, footer select { font:inherit; color:var(--text); background:#232833; border:1px solid var(--line); border-radius:6px; padding:6px 10px; }
+  #trail { flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; direction:rtl; text-align:left; color:var(--dim); } #trail bdi { direction:ltr; unicode-bidi:isolate; }
+</style>
+</head>
+<body>
+<main id="stage"><div id="grid"></div></main>
+<footer>
+  <strong id="name"></strong><button id="previous">Previous</button><button id="next">Next layout</button>
+  <select id="engine" aria-label="Engine"><option value="ours">Ours</option><option value="draft">W3C draft alone</option><option value="chrome">Chrome's guide</option><option value="lrud">BBC LRUD Spatial</option></select>
+  <span id="check" role="status"></span><div id="trail"><bdi></bdi></div><button id="copy">Copy path</button><a href="index.html">Back</a>
+</footer>
+<script src="lrud-loader.js"></script><script src="vendor/lrud-spatial/lrud.min.js"></script><script src="engine.js"></script>
+<script>
+const $ = (s) => document.querySelector(s), stage = $('#stage'), grid = $('#grid'), COLUMNS = 12;
+const ANIMALS = 'Fox 🦊,Whale 🐋,Owl 🦉,Tiger 🐯,Frog 🐸,Panda 🐼,Crab 🦀,Horse 🐴,Bee 🐝,Koala 🐨,Shark 🦈,Parrot 🦜,Snail 🐌,Lion 🦁,Octopus 🐙,Duck 🦆,Zebra 🦓,Hedgehog 🦔,Dolphin 🐬,Camel 🐫,Bat 🦇,Penguin 🐧,Turtle 🐢,Monkey 🐵,Llama 🦙,Squid 🦑,Rooster 🐓,Wolf 🐺,Otter 🦦,Giraffe 🦒,Butterfly 🦋,Pig 🐷,Eagle 🦅,Rabbit 🐰,Snake 🐍,Sloth 🦥,Lobster 🦞,Elephant 🐘,Swan 🦢,Mouse 🐭,Kangaroo 🦘,Flamingo 🦩,Cow 🐮,Peacock 🦚,Badger 🦡,Rhino 🦏,Seal 🦭,Beaver 🦫'.split(',').map((a) => a.split(' '));
+const ARROW = { up:'↑', down:'↓', left:'←', right:'→' };
+let root, stopKeys, layout, trail = [];
+
+/** The development warning: dashed cards cannot be reached from the first one with the current engine. */
+function check() {
+  const { unreachable, complete } = FF.warnUnreachable(root, { from:grid.firstElementChild });
+  grid.querySelectorAll('.card').forEach((card) => card.classList.toggle('unreachable', unreachable.includes(card)));
+  $('#check').className = unreachable.length || !complete ? 'bad' : '';
+  $('#check').textContent = !complete ? 'Could not check' : unreachable.length ? `Unreachable: ${unreachable.map((el) => el.id).join(', ')}` : 'All cards reachable';
+}
+
+/** Same number, same layout: sizes, holes and names come from a seeded generator. */
+function place(seed) {
+  let s = (seed * 2654435761) % 4294967296; const random = () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  const used = new Set(), at = (x, y) => `${x},${y}`, cards = [];
+  for (let y = 0; cards.length < ANIMALS.length; y++) for (let x = 0; x < COLUMNS && cards.length < ANIMALS.length; x++) {
+    if (used.has(at(x, y))) continue;
+    if (random() < 0.05) { used.add(at(x, y)); continue; }
+    let w = [1, 1, 2, 2, 3, 4][Math.floor(random() * 6)]; const h = [1, 1, 1, 2, 2, 3][Math.floor(random() * 6)];
+    for (let i = 1; i < w; i++) if (x + i >= COLUMNS || used.has(at(x + i, y))) { w = i; break; }
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) used.add(at(x + i, y + j));
+    cards.push({ x, y, w, h });
+  }
+  return cards;
+}
+function load(number) {
+  if (root) { stopKeys(); root.dispose(); }
+  layout = Math.max(1, number); location.hash = layout; $('#name').textContent = `Layout ${layout}`; $('#previous').disabled = layout === 1;
+  grid.innerHTML = place(layout).map(({ x, y, w, h }, i) => {
+    const [name, icon] = ANIMALS[(i * 7 + layout * 5) % ANIMALS.length];
+    return `<button class="card ${w * h >= 4 && h > 1 ? 'large' : ''}" id="${name}" style="grid-area:${y + 1}/${x + 1}/span ${h}/span ${w};--hue:${(i * 137) % 360}"><span aria-hidden="true">${icon}</span>${name}</button>`;
+  }).join('');
+  root = FF.createFocusRoot(stage, { strategy:$('#engine').value, roving:false });
+  stopKeys = FF.keyboard(root, { target:stage });
+  trail = [];
+  root.on('focus-change', ({ to, dir }) => { trail.push(dir ? `${ARROW[dir]} ${to.id}` : trail.length ? `| ${to.id}` : to.id); $('#trail bdi').textContent = trail.slice(-40).join(' '); });
+  stage.scrollTop = 0; root.focus(grid.firstElementChild); check();
+}
+$('#next').onclick = () => load(layout + 1);
+$('#previous').onclick = () => load(layout - 1);
+$('#engine').onchange = (e) => { root.strategy = e.target.value; check(); const last = document.getElementById((trail.at(-1) || '').split(' ').pop()); trail.push(`[${e.target.value}]`); (last || grid.firstElementChild).focus({ preventScroll:true }); };
+$('#copy').onclick = async (e) => { await navigator.clipboard.writeText(`Layout ${layout}, ${innerWidth}×${innerHeight}: ${trail.join(' ')}`); e.target.textContent = 'Copied'; setTimeout(() => { e.target.textContent = 'Copy path'; }, 1200); };
+load(parseInt(location.hash.slice(1), 10) || 1);
+</script>
+</body></html>

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>With a framework · focus-first prototype</title>
+<link rel="stylesheet" href="style.css">
+<style>.rail{display:flex;gap:16px;overflow:hidden;padding:8px;margin-bottom:20px}.rail button{flex:none;width:160px;height:90px;background:#232833;color:var(--text);border:1px solid var(--line);border-radius:8px;font:inherit}.rail button:focus{outline:4px solid var(--focus);outline-offset:2px}</style></head>
+<body><div class="page"><h1>Same engine, with Vue</h1><p>Arrow keys move. Enter removes the focused card. At the end of a row, more cards are loaded. Vue comes from a CDN, so this page needs a connection. <a href="index.html">Back</a></p><div id="app"></div></div>
+<script src="https://unpkg.com/vue@3.5.48/dist/vue.global.prod.js"></script><script src="engine.js"></script>
+<script>
+const { createApp, reactive, nextTick } = Vue;
+const rows = reactive([0, 1, 2].map((r) => ({ id:r, next:9, cards:[...Array(8)].map((_, i) => i + 1) })));
+createApp({
+  setup: () => ({ rows, remove:(row, card) => { row.cards = row.cards.filter((c) => c !== card); } }),
+  template: `<div v-for="row in rows" :key="row.id" class="rail" :data-row="row.id"><button v-for="card in row.cards" :key="card" @click="remove(row, card)">{{ row.id + 1 }} · {{ card }}</button></div>`,
+}).mount('#app');
+const root = FF.createFocusRoot(document.querySelector('#app'));
+const zones = new Map([...document.querySelectorAll('.rail')].map((el) => [root.zone(el, { remember:true }), rows[el.dataset.row]]));
+root.on('navnotarget', async (e) => {
+  const row = zones.get(e.zone); if (!row || e.dir !== 'right') return;
+  e.preventDefault(); row.cards.push(row.next++, row.next++); await nextTick(); root.refresh(); root.move('right');
+});
+FF.keyboard(root); document.querySelector('#app button').focus(); window.__ready = true;
+</script></body></html>

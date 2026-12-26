@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Lab viewer · focus-first</title>
+<link rel="stylesheet" href="../prototype/style.css">
+<style>
+  body { height:100vh; display:grid; grid-template:minmax(0,1fr) / minmax(0,1fr) 340px; }
+  #stage { overflow:auto; position:relative; } #world { position:relative; margin:40px; }
+  .zone { position:absolute; border:1px dashed #5b6578; border-radius:6px; box-sizing:border-box; }
+  .card { position:absolute; box-sizing:border-box; border:1px solid #0007; border-radius:6px; padding:2px; overflow:hidden; font:600 13px/1.2 system-ui,sans-serif; color:#fff; background:hsl(var(--hue) 35% 32%); }
+  .card:focus { outline:4px solid var(--focus); outline-offset:2px; background:hsl(var(--hue) 45% 44%); z-index:2; }
+  .card.unreachable { box-shadow:inset 0 0 0 4px #ff6b6b; } .card.from { box-shadow:inset 0 0 0 4px #7db3ff; } .card.to { box-shadow:inset 0 0 0 4px #ffb35c; } .card.over { box-shadow:inset 0 0 0 4px #ff6b6b; }
+  aside { padding:20px; background:var(--panel); border-left:1px solid var(--line); overflow:auto; font-size:14px; }
+  aside label { display:block; margin:8px 0; } aside select, aside input[type=number], aside button { font:inherit; color:var(--text); background:#232833; border:1px solid var(--line); border-radius:6px; padding:5px 8px; }
+  aside li button { width:100%; text-align:left; margin:2px 0; } aside ul { list-style:none; padding:0; margin:4px 0 14px; } h2 { font-size:14px; margin:12px 0 4px; }
+</style>
+</head>
+<body>
+<main id="stage"><div id="world"></div></main>
+<aside>
+  <h1 style="font-size:18px;margin:0 0 8px">Lab viewer</h1>
+  <label>Scenario <select id="family"></select> <input id="seed" type="number" min="1" style="width:80px"></label>
+  <p id="about" style="margin:4px 0"></p>
+  <button id="previous">Previous</button> <button id="next">Next</button>
+  <label>Rule <select id="strategy"><option value="ours">Ours</option><option value="cone">Ours, with the cone in every zone</option><option value="previous">Ours, before the improvements</option><option value="draft">W3C draft alone</option><option value="chrome">Chrome's guide</option></select></label>
+  <p id="summary" role="status"></p><div id="problems"></div>
+  <p style="color:var(--dim)">Use the arrow keys. Click a problem to go to where it starts: blue is the origin, orange the target, red what is skipped.</p>
+</aside>
+<script src="../prototype/engine.js"></script><script src="scenarios.js"></script><script src="analyze.js"></script>
+<script>
+const $ = (s) => document.querySelector(s), world = $('#world');
+const ARROW = { up:'↑', down:'↓', left:'←', right:'→' };
+let root, stop;
+$('#family').innerHTML = Object.keys(LAB.FAMILIES).map((f) => `<option>${f}</option>`).join('');
+
+function build(scenario) {
+  world.innerHTML = '';
+  const zones = new Map();
+  const place = (el, b, dx = 0, dy = 0) => { el.style.cssText += `;left:${b.x - dx}px;top:${b.y - dy}px;width:${b.w}px;height:${b.h}px`; };
+  const left = Math.min(0, ...scenario.items.map((i) => i.x)), top = Math.min(0, ...scenario.items.map((i) => i.y));
+  for (const z of scenario.zones) { const el = document.createElement('div'); el.className = 'zone'; place(el, z, left, top); world.append(el); zones.set(z.id, { el, z }); }
+  scenario.items.forEach((i, n) => {
+    const el = document.createElement('button'), zone = zones.get(i.zone); el.className = 'card'; el.id = el.textContent = i.id; el.style.setProperty('--hue', (n * 137) % 360);
+    if (zone) { place(el, i, zone.z.x + 1, zone.z.y + 1); zone.el.append(el); } else { place(el, i, left, top); world.append(el); }
+  });
+  world.style.width = `${Math.max(...scenario.items.map((i) => i.x + i.w)) - left}px`; world.style.height = `${Math.max(...scenario.items.map((i) => i.y + i.h)) - top + 40}px`;
+  return zones;
+}
+function show() {
+  if (root) { stop(); root.dispose(); }
+  const id = `${$('#family').value}:${$('#seed').value}`, scenario = LAB.create(id);
+  const params = [id, $('#strategy').value].join('+'); history.replaceState(null, '', `#${params}`);
+  $('#about').textContent = LAB.FAMILIES[$('#family').value].about;
+  $('#stage').scrollTo(0, 0);
+  const zones = build(scenario);
+  const rule = $('#strategy').value, score = rule === 'cone' ? FF.cone : undefined;
+  root = FF.createFocusRoot(world, { roving:false, score, ...(rule === 'previous' ? { improvements:{} } : { strategy:rule === 'cone' ? 'ours' : rule }) });
+  for (const { el, z } of zones.values()) root.zone(el, { ...z.options, score });
+  stop = FF.keyboard(root, { target:$('#stage') });
+  const result = window.result = LAB.analyze(root, (el) => el.id, FF.geometry);
+  $('#summary').textContent = `${result.elements} elements. ${result.steps.toFixed(2)} moves on average to reach another one (ideal: ${result.ideal.toFixed(2)}). The obvious arrows get there ${(result.direct * 100).toFixed(1)} % of the time.`;
+  const mark = (p) => { document.querySelectorAll('.from,.to,.over').forEach((e) => e.classList.remove('from', 'to', 'over')); for (const k of ['to', 'over', 'from']) if (typeof p[k] === 'string') document.getElementById(p[k])?.classList.add(k); const el = document.getElementById(typeof p.from === 'string' ? p.from : p.to); el.focus(); };
+  result.unreachable.forEach((u) => document.getElementById(u).classList.add('unreachable'));
+  const list = (title, items, text) => { if (!items.length) return; const h = document.createElement('h2'), ul = document.createElement('ul'); h.textContent = `${title} (${items.length})`; items.slice(0, 30).forEach((p) => { const li = document.createElement('li'), b = document.createElement('button'); b.textContent = text(p); b.onclick = () => mark(p); li.append(b); ul.append(li); }); $('#problems').append(h, ul); };
+  $('#problems').innerHTML = '';
+  list('Unreachable', result.unreachable.map((to) => ({ to })), (p) => p.to);
+  list('Cannot be reached from some places', result.trapped, (p) => `${p.to}, from ${p.from.join(', ')}`);
+  list('Skips something', result.skipped, (p) => `${p.from} ${ARROW[p.dir]} ${p.to}, over ${p.over}`);
+  list('Long way to a neighbor (worst case)', result.detours, (p) => `${p.from} ${ARROW[p.dir]} ${p.to}: ${p.steps} moves`);
+  list('The obvious arrows do not get there', result.lost, (p) => `${p.from} to ${p.to}`);
+  world.querySelector('.card').focus({ preventScroll:true });
+}
+const [id, strategy] = decodeURIComponent(location.hash.slice(1) || 'free:1+ours').split('+');
+$('#family').value = id.split(':')[0]; $('#seed').value = id.split(':')[1] || 1; $('#strategy').value = strategy || 'ours';
+[$('#family'), $('#seed'), $('#strategy')].forEach((e) => e.addEventListener('change', show));
+$('#next').onclick = () => { $('#seed').value = +$('#seed').value + 1; show(); };
+$('#previous').onclick = () => { $('#seed').value = Math.max(1, +$('#seed').value - 1); show(); };
+show();
+</script>
+</body></html>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Benchmark · focus-first prototype</title>
+<link rel="stylesheet" href="style.css">
+<style>#field{height:500px;overflow:auto;margin-top:24px}.row{display:flex;overflow:hidden;gap:8px;margin-bottom:8px}.row button{flex:none;width:140px;height:80px}.row button:focus{outline:4px solid var(--focus);outline-offset:-4px}</style></head>
+<body><div class="page">
+<h1>Benchmark</h1><p>Search: average time to find a target, without moving. Key press: median time of a real move, one per frame, including focus() and scrolling. To imitate a slow device, slow down the CPU in DevTools and reload. <a href="index.html">Back</a></p>
+<table><thead><tr><th>Elements</th><th>Layout</th><th>Engine</th><th>Boxes read</th><th>Search</th><th>Key press</th><th>Worst</th></tr></thead><tbody id="out"></tbody></table><div id="field"></div></div>
+<script src="lrud-loader.js"></script><script src="vendor/lrud-spatial/lrud.min.js"></script><script src="engine.js"></script>
+<script>
+const field = document.querySelector('#field'), PER_ROW = 50;
+const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+function build(n, strategy, zoned) {
+  field.innerHTML = '';
+  for (let r = 0; r < n / PER_ROW; r++) {
+    const row = document.createElement('div'); row.className = zoned ? 'row lrud-container' : 'row';
+    for (let c = 0; c < PER_ROW; c++) { const b = document.createElement('button'); b.id = `b${r}-${c}`; b.textContent = `${r}.${c}`; row.append(b); }
+    field.append(row);
+  }
+  const root = FF.createFocusRoot(field, { strategy, roving:false });
+  if (zoned) [...field.children].forEach((el) => root.zone(el, {}));
+  return root;
+}
+(async () => {
+  const results = [];
+  for (const n of [500, 5000]) for (const zoned of [false, true]) for (const id of ['ours','draft','chrome','lrud']) {
+    const root = build(n, id, zoned); document.getElementById('b2-3').focus(); await frame();
+    const boxes = Math.max(...['right','down'].map((d) => FF.countBoxes(() => root.find(d)).boxes));
+    const loops = n > 500 ? 10 : 60; let t = performance.now();
+    for (let i = 0; i < loops; i++) root.find(i % 2 ? 'right' : 'down');
+    const search = (performance.now() - t) / loops;
+    document.getElementById('b2-3').focus(); await frame();
+    const times = [];
+    for (let i = 0; i < 40; i++) { t = performance.now(); root.move(['right','right','down','right','left','up'][i % 6]); times.push(performance.now() - t); await frame(); }
+    times.sort((a, b) => a - b);
+    const r = { n, zoned, id, boxes, search:+search.toFixed(2), press:+times[20].toFixed(1), worst:+times[39].toFixed(1) }; results.push(r); root.dispose();
+    document.querySelector('#out').insertAdjacentHTML('beforeend', `<tr><td>${n}</td><td>${zoned ? `rows of ${PER_ROW}` : 'one zone'}</td><td>${id}</td><td>${boxes}</td><td>${r.search} ms</td><td>${r.press} ms</td><td>${r.worst} ms</td></tr>`);
+  }
+  field.innerHTML = ''; window.__results = results;
+})();
+</script></body></html>
