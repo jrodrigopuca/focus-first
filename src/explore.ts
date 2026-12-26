@@ -1,4 +1,5 @@
 import { center, DIRECTIONS } from './geometry.js';
+import { isWithin, modalAround } from './dom.js';
 import { internals } from './internals.js';
 import type { State } from './internals.js';
 import type { FocusRoot, Point, Rect } from './types.js';
@@ -21,8 +22,9 @@ export function explore(root: FocusRoot, from: HTMLElement | null = null, limit 
   const engine = internals.get(root);
   if (!engine) throw new Error('[focus-first] This root was not created by createFocusRoot().');
   return engine.withSnapshot(() => {
-    const all = engine.measure(engine.entries(engine.rootZone, true));
     const first = from || engine.active();
+    const modal = modalAround(first);
+    const all = engine.measure(engine.entries(engine.rootZone, true).filter((c) => !modal || isWithin(c.el, modal)));
     const start = all.find((c) => c.el === first) || all[0];
     const out: Exploration = { start: null, unreachable: [], coneZones: [], complete: true, states: [], moves: [] };
     if (!start) return out;

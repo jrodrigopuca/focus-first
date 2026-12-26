@@ -2,7 +2,7 @@
 import type { Rect } from './types.js';
 
 /** `:disabled` also covers controls inside a disabled fieldset. A single selector, because it runs on every element. */
-const FOCUSABLE = ['a[href]', 'button', 'input', 'select', 'textarea', '[tabindex]'].map((s) => `${s}:not(:disabled)`).join();
+const FOCUSABLE = ['a[href]', 'button', 'input', 'select', 'textarea', 'summary', '[tabindex]'].map((s) => `${s}:not(:disabled)`).join();
 
 export function parentOf(el: Element): Element | null {
   if (el.assignedSlot) return el.assignedSlot;
@@ -19,12 +19,12 @@ function childrenOf(el: Element): ArrayLike<Element> {
   return el.children;
 }
 
-/** Visits every element below `el`, in order. Returning false skips what is inside. */
+/** Visits every element below `el`, in order, except inert ones. Returning false skips what is inside. */
 export function walk(el: Element, visit: (el: HTMLElement) => boolean): void {
   const children = childrenOf(el);
   for (let i = 0; i < children.length; i++) {
     const child = children[i] as HTMLElement;
-    if (visit(child)) walk(child, visit);
+    if (!child.inert && visit(child)) walk(child, visit);
   }
 }
 
@@ -37,6 +37,24 @@ export function deepActive(doc: Document): HTMLElement | null {
 export function isWithin(el: Element, ancestor: Element): boolean {
   for (let n: Element | null = el; n; n = parentOf(n)) if (n === ancestor) return true;
   return false;
+}
+
+/** The browser refuses to focus it, because of the `inert` attribute on it or around it. */
+export function isInert(el: Element): boolean {
+  for (let n: Element | null = el; n; n = parentOf(n)) if ((n as HTMLElement).inert) return true;
+  return false;
+}
+
+let modalSelector: string | null = ':modal';
+
+/** The modal dialog around `el`. While it is open, everything outside it is inert, although no attribute says so. */
+export function modalAround(el: Element | null): Element | null {
+  try {
+    for (let n = el; n && modalSelector; n = parentOf(n)) if (n.matches(modalSelector)) return n;
+  } catch {
+    modalSelector = null; // before Chrome 105 there is no way to know
+  }
+  return null;
 }
 
 export const isFocusableElement = (el: Element): boolean => el.matches(FOCUSABLE);

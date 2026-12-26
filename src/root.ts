@@ -1,5 +1,5 @@
 import { bottom, center, clamp, draftDistance, gap, isVertical, overlaps, right, sideOverlap } from './geometry.js';
-import { deepActive, isFocusableElement, isVisible, isWithin, parentOf, walk } from './dom.js';
+import { deepActive, isFocusableElement, isInert, isVisible, isWithin, modalAround, parentOf, walk } from './dom.js';
 import { ItemBox, ZoneBox } from './box.js';
 import type { Host } from './box.js';
 import { internals } from './internals.js';
@@ -105,7 +105,7 @@ export function createFocusRoot(container: HTMLElement, { score }: FocusRootOpti
     const el = zone.last;
     if (!snapshot && zone.options.remember && el && el.isConnected && isWithin(el, zone.element)) {
       const rect = el.getBoundingClientRect();
-      if (isVisible(el, rect)) return { el, zone: null, rect, remembered: true };
+      if (isVisible(el, rect) && !isInert(el)) return { el, zone: null, rect, remembered: true };
     }
     return choose(origin, measure(entries(zone)), dir, null, true);
   }
@@ -126,16 +126,18 @@ export function createFocusRoot(container: HTMLElement, { score }: FocusRootOpti
   /** Finds the target without moving. `onEdge` returning false stops the climb to the zone around. */
   function find(dir: Direction, origin: State, onEdge: (zone: ZoneState) => boolean = () => true): Target | null {
     let from: ZoneState | null = null;
+    const modal = modalAround(origin.el);
+    const within = (c: Entry): boolean => !modal || isWithin(c.el, modal);
     for (let zone = origin.zone; zone; from = zone, zone = parentZone(zone)) {
       const inside = from;
-      const list = measure(entries(zone).filter((c) => c.el !== origin.el && (!c.zone || c.zone !== inside)));
+      const list = measure(entries(zone).filter((c) => c.el !== origin.el && (!c.zone || c.zone !== inside) && within(c)));
       // Zones compete as large boxes, and only our rule is prepared for that.
       const custom = (!list.some((c) => c.zone) && zone.options.score) || null;
       const blocked = (zone.options.block || []).includes(dir);
       let best = choose(origin, list, dir, custom);
-      if (best && !custom && !blocked && zone !== rootZone && !isVertical(dir)) best = lookOutside(origin, zone, list, best, dir, onEdge);
+      if (best && !custom && !blocked && zone !== rootZone && !isVertical(dir)) best = lookOutside(origin, zone, list, best, dir, onEdge, within);
       if (best) return { ...best, origin };
-      if (!onEdge(zone) || blocked) return null;
+      if (!onEdge(zone) || blocked || (modal && !isWithin(zone.element, modal))) return null;
     }
     return null;
   }
@@ -144,12 +146,12 @@ export function createFocusRoot(container: HTMLElement, { score }: FocusRootOpti
    * With nothing straight ahead in its zone, left and right leave it for something nearer straight ahead outside (D9).
    * Not up or down: from a grid with an incomplete last row, "down" goes to its last card.
    */
-  function lookOutside(origin: State, zone: ZoneState, list: readonly Candidate[], best: Candidate, dir: Direction, onEdge: (zone: ZoneState) => boolean): Candidate {
+  function lookOutside(origin: State, zone: ZoneState, list: readonly Candidate[], best: Candidate, dir: Direction, onEdge: (zone: ZoneState) => boolean, within: (c: Entry) => boolean): Candidate {
     const { rect } = origin;
     const straight = (c: Candidate): boolean => sideOverlap(rect, c.rect, dir) > 1;
     if (overlaps(rect, best.rect) || list.some((c) => straight(c) && gap(rect, c.rect, dir) >= 0)) return best;
     const around = parentZone(zone);
-    const out = around && choose(origin, measure(entries(around).filter((c) => c.zone !== zone)), dir);
+    const out = around && choose(origin, measure(entries(around).filter((c) => c.zone !== zone && within(c))), dir);
     const better = out && straight(out) && draftDistance(rect, out.rect, dir) < draftDistance(rect, best.rect, dir);
     return better && onEdge(zone) ? out : best;
   }
@@ -247,7 +249,7 @@ export function createFocusRoot(container: HTMLElement, { score }: FocusRootOpti
     const plan: Array<[HTMLElement, 0 | -1]> = [];
     zones.forEach((zone) => {
       const stop = zone.tabStop;
-      const kept = stop && stop.isConnected && isFocusable(stop) && isVisible(stop);
+      const kept = stop && stop.isConnected && isFocusable(stop) && isVisible(stop) && !isInert(stop);
       if (!changed.includes(zone) && (kept || !stop)) return;
       const own = entries(zone).filter((c) => !c.zone).map((c) => c.el);
       if (focused && own.includes(focused)) zone.tabStop = focused;

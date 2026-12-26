@@ -157,7 +157,7 @@ A cache remains an option if a real slow device shows it is needed.
 | Boxes read per key press | At most the candidates of the zones searched |
 | Forced layouts per key press | At most 1 |
 | Search time per key press, 500 candidates in one zone, CPU slowed 6× | < 4 ms (v0.1 takes 3.5 ms) |
-| Size, minified and gzipped | < 6 KB (v0.1 takes 4.2 KB) |
+| Size, minified and gzipped | < 6 KB (v0.1 takes 4.3 KB) |
 
 A whole move also includes `focus()`, scrolling and `Tab` stops. Median in headless Chrome 159 on an Apple M1:
 
@@ -177,6 +177,7 @@ A whole move also includes `focus()`, scrolling and `Tab` stops. Median in headl
 | Elements added or removed | Noticed without observers: the current zone is checked every time focus moves or tries to, and the others when focus enters them. If the `Tab` stop of any zone disappears, another one replaces it on the next move |
 | Right-to-left languages | No special handling: the engine is geometric, and right is always right |
 | Shadow DOM | Resolve the active element through open shadow roots |
+| `inert` elements and modal dialogs | What the browser would refuse to focus is not a candidate. While a modal dialog is open, only what is inside it |
 | Hidden elements | Discarded; their empty box at `(0, 0)` would otherwise attract focus |
 | Virtualized lists | `navnotarget` fires, the app renders more and calls `focus()`. This keeps `move()` synchronous |
 

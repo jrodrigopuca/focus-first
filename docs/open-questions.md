@@ -44,6 +44,7 @@ Details in the [prototype results](../prototype/README.md).
 | P-13 | Does the focus point always feel natural? | By hand, in `prototype/index.html`. The first session found an element that was hard to reach, now fixed |
 | P-14 | Do we need a simple way to set a target by hand, like `nav-up` or Android's `nextFocusUp`? | No case needed it so far. Decide with real layouts |
 | P-16 | Does a screen reader announce focus properly? | E4, by hand with VoiceOver |
+| P-23 | How does someone with only arrow keys, such as a TV remote, leave a text field, a list or a slider? Today those fields keep the arrows, and only `Tab` leaves them | Decide before publishing |
 
 ## Deferred
 

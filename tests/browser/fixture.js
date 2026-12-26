@@ -13,8 +13,10 @@ export const test = base.extend({
     await page.route('http://focus.test/**', (route) => {
       const { pathname } = new URL(route.request().url());
       if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: PAGE });
-      const file = path.join(ROOT, pathname);
-      return fs.existsSync(file) ? route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(file) }) : route.fulfill({ status: 404 });
+      // The demo imports the source; here it gets the built package.
+      const file = path.join(ROOT, pathname.endsWith('/') ? `${pathname}index.html` : pathname.replace(/^\/src\//, '/dist/').replace(/\.ts$/, '.js'));
+      if (!fs.existsSync(file)) return route.fulfill({ status: 404 });
+      return route.fulfill({ contentType: file.endsWith('.html') ? 'text/html' : 'text/javascript', body: fs.readFileSync(file) });
     });
     await page.goto('http://focus.test/');
     await page.waitForFunction(() => window.ready);

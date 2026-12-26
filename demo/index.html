@@ -15,9 +15,9 @@
   header { display:flex; flex-wrap:wrap; align-items:center; gap:8px 24px; padding:14px 28px; background:var(--panel); border-bottom:1px solid var(--line); font-size:14px; }
   header p { margin:0; flex:1 1 320px; } header button { font:inherit; color:var(--text); background:#232833; border:1px solid var(--line); border-radius:6px; padding:5px 12px; }
   #board { display:grid; grid-template-columns:repeat(8,1fr); grid-auto-rows:minmax(70px,1fr); grid-auto-flow:dense; gap:22px; padding:28px; overflow:auto; }
-  .card { --near:1; position:relative; border:1px solid #0007; border-radius:12px; font:600 17px/1.2 system-ui,sans-serif; color:#fff; background:hsl(var(--hue) 40% 34%); opacity:calc(.3 + .7 * var(--near)); transition:opacity .15s; }
-  .card:focus { outline:4px solid var(--focus); outline-offset:4px; background:hsl(var(--hue) 50% 44%); }
-  .card[data-arrow] { opacity:1; box-shadow:0 0 0 3px #fff, 0 0 26px hsl(var(--hue) 80% 60%); }
+  .card { --near:1; position:relative; border:1px solid #0007; border-radius:12px; font:600 17px/1.2 system-ui,sans-serif; color:#fff; background:hsl(var(--hue) calc(20% + 25% * var(--near)) calc(11% + 17% * var(--near))); transition:background-color .15s; }
+  .card:focus { outline:4px solid var(--focus); outline-offset:4px; background:hsl(var(--hue) 60% 30%); }
+  .card[data-arrow] { box-shadow:0 0 0 3px #fff, 0 0 26px hsl(var(--hue) 80% 60%); }
   .card[data-arrow]::after { content:attr(data-arrow); position:absolute; top:6px; right:6px; min-width:28px; padding:3px 6px; border-radius:7px; background:#fff; color:#101216; font-size:17px; }
   main > * { outline:2px solid transparent; outline-offset:-8px; }
   main > .active { background:#ffffff0d; outline-color:#ffd34d88; }

@@ -8,7 +8,7 @@ export class FakeElement {
     });
   }
   append(el) { this.children.push(el); el.parentElement = this; }
-  matches() { return this.focusable; }
+  matches(selector) { return this.focusable && selector !== ':modal'; }
   getAttribute() { return null; }
   getRootNode() { return {}; }
   getBoundingClientRect() { return this.rect; }

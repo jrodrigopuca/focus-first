@@ -15,7 +15,7 @@ const ARROWS: Readonly<Record<string, SpatialNavigationDirection>> = {
 
 /** Inputs that do nothing with arrow keys. In the others, the arrows belong to the field. */
 const PLAIN_INPUTS = ['button', 'checkbox', 'file', 'image', 'reset', 'submit'].map((type) => `:not([type="${type}"])`).join('');
-const OWNS_ARROWS = `input${PLAIN_INPUTS},textarea,select,[contenteditable=""],[contenteditable="true"],[role="slider"]`;
+const OWNS_ARROWS = `input${PLAIN_INPUTS},textarea,select,[contenteditable]:not([contenteditable="false"]),[role="slider"]`;
 
 /** Moves focus with the arrow keys. Returns a function that stops it. */
 export function keyboard(
