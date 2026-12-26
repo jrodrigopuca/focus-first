@@ -2,7 +2,7 @@
 
 # Spatial navigation engine
 
-> **Status: RFC draft.** The engine **is** the product. Its API will be settled after the prototype.
+> **Status: v0.1, not published yet.** The engine **is** the product. Its API may still change.
 
 It answers one question: *I am on this element and I press a direction; where do I go?* It must do so quickly, with real DOM focus, and without knowing the device, framework or kit.
 
@@ -126,8 +126,17 @@ A cache remains an option if a real slow device shows it is needed.
 |---|---|
 | Boxes read per key press | At most the candidates of the zones searched |
 | Forced layouts per key press | At most 1 |
-| Engine time per key press, 500 candidates in one zone, CPU slowed 6× | < 4 ms (the prototype takes 4.3 ms) |
-| Size, minified and gzipped | < 6 KB |
+| Search time per key press, 500 candidates in one zone, CPU slowed 6× | < 4 ms (v0.1 takes 3.5 ms) |
+| Size, minified and gzipped | < 6 KB (v0.1 takes 3.8 KB) |
+
+A whole move also includes `focus()`, scrolling and `Tab` stops. Median in headless Chrome 159 on an Apple M1:
+
+| Screen | Move | CPU slowed 6× |
+|---|---|---|
+| 10 zones of 50 | 0.2 ms | 1.3 ms |
+| 100 zones of 50 | 0.4 ms | 2.3 ms |
+| 1 zone of 500 | 0.9 ms | 5.2 ms |
+| 1 zone of 5,000 | 8.6 ms | 56 ms |
 
 ## Difficult cases
 
@@ -135,20 +144,26 @@ A cache remains an option if a real slow device shows it is needed.
 |---|---|
 | The focused element disappears | Search from its last known box; focus never stays on `body` |
 | `Tab` with 500 elements | Roving tabindex: each zone is a single stop |
+| Elements added or removed | Noticed without observers: the current zone is checked every time focus moves or tries to, and the others when focus enters them. If the `Tab` stop of any zone disappears, another one replaces it on the next move |
 | Right-to-left languages | No special handling: the engine is geometric, and right is always right |
 | Shadow DOM | Resolve the active element through open shadow roots |
 | Hidden elements | Discarded; their empty box at `(0, 0)` would otherwise attract focus |
 | Virtualized lists | `navnotarget` fires, the app renders more and calls `focus()`. This keeps `move()` synchronous |
 
-## API draft (v0.1)
+## API (v0.1)
+
+The source is in `src/types.ts`.
 
 ```ts
 /** Same name and values as in CSS Spatial Navigation. */
 export type SpatialNavigationDirection = 'up' | 'down' | 'left' | 'right';
 
-export interface Rect {
+export interface Point {
   readonly x: number;
   readonly y: number;
+}
+
+export interface Rect extends Point {
   readonly width: number;
   readonly height: number;
 }
@@ -156,7 +171,7 @@ export interface Rect {
 export interface Origin {
   readonly rect: Rect;
   /** Focus point, in the same coordinates as `rect`. */
-  readonly point: { readonly x: number; readonly y: number };
+  readonly point: Point;
 }
 
 /** The lowest score wins. `null` discards the candidate. */
@@ -190,12 +205,13 @@ export interface ZoneOptions {
   remember?: boolean;
   /** Directions through which focus cannot leave. */
   block?: readonly SpatialNavigationDirection[];
-  /** Replaces our rule inside this zone. Not used if the zone contains other zones. */
+  /** Replaces the default rule inside this zone. Not used if the zone contains other zones. */
   score?: Score;
 }
 
 export interface Zone {
   readonly element: HTMLElement;
+  /** Its elements go back to the zone around it. */
   dispose(): void;
 }
 
@@ -215,6 +231,11 @@ export interface Item {
   ): () => void;
 }
 
+export interface FocusRootOptions {
+  /** Applies to the container itself, which is also a zone. */
+  score?: Score;
+}
+
 export interface FocusRoot {
   readonly active: HTMLElement | null;
   /** Always the same object for the same element. */
@@ -224,21 +245,27 @@ export interface FocusRoot {
   /** Returns `true` if focus moved. */
   move(dir: SpatialNavigationDirection): boolean;
   on: Listen;
+  /** Stops listening and restores every `tabindex`. */
   dispose(): void;
 }
 
-/** `score` applies to the container itself, which is also a zone. */
-export declare function createFocusRoot(container: HTMLElement, options?: { score?: Score }): FocusRoot;
+export declare function createFocusRoot(container: HTMLElement, options?: FocusRootOptions): FocusRoot;
 
 /** Reaches every element of an irregular zone. */
 export declare const cone: Score;
 
-/** Separate entry point: the engine does not import it. */
-export declare function keyboard(
-  root: FocusRoot,
-  options?: { keys?: Readonly<Record<string, SpatialNavigationDirection>>; repeatInterval?: number },
-): () => void;
+/* focus-first/keyboard */
+export interface KeyboardOptions {
+  /** `event.key` → direction. Add the keys of your device here. */
+  keys?: Readonly<Record<string, SpatialNavigationDirection>>;
+  /** Fewest milliseconds between moves while a key is held down. */
+  repeatInterval?: number;
+  /** Where to listen. By default, the document. */
+  target?: EventTarget;
+}
+export declare function keyboard(root: FocusRoot, options?: KeyboardOptions): () => void;
 
+/* focus-first/dev */
 export interface Reachability {
   readonly start: HTMLElement | null;
   readonly unreachable: readonly HTMLElement[];
@@ -247,8 +274,6 @@ export interface Reachability {
   /** `false` if the screen was too complex to check completely. */
   readonly complete: boolean;
 }
-
-/** Separate entry point, for development. Warns in the console and returns the result. Does not move focus. */
 export declare function warnUnreachable(root: FocusRoot, options?: { from?: HTMLElement }): Reachability;
 ```
 

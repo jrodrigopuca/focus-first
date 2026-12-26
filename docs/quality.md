@@ -15,11 +15,14 @@ Performance targets are in the [engine budgets](engine.md#budgets).
 
 | Level | Tool | Covers |
 |---|---|---|
-| Geometry | Vitest | Fixed boxes with an agreed target, including returning to the origin |
-| Reachability | Playwright | Random screens from the [lab](../lab/README.md): every element can be reached, and the average number of steps does not grow |
+| Rule | Vitest | Every arrow from every position in [lab](../lab/README.md) screens leads exactly where it does in the prototype, whose rule was measured and approved. `SCREENS=400 npm test` tries more |
+| Reachability | Vitest | Every element of ordinary screens can be reached; with the cone, also in the hardest ones |
+| Geometry | Playwright | Fixed boxes with an agreed target, including returning to the origin |
 | Real focus | Playwright | Keyboard journeys, scrolling, removed elements and Shadow DOM |
-| Performance | Playwright | Number of boxes read and time per key press |
-| Size | `size-limit` | Size budget |
+| Performance | Playwright | Number of boxes read per key press. Time is measured by hand, because it varies too much in CI |
+| Size | `npm run size` | Size budget |
+
+`npm run check` runs everything. axe-core is still to be added.
 
 `root.move()` makes tests deterministic, because they do not depend on a keyboard.
 

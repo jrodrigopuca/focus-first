@@ -32,6 +32,7 @@ Details in the [prototype results](../prototype/README.md).
 | P-18 | What makes a rule good? | Reaching every element in as few moves as possible. Being able to undo a move is not a goal |
 | P-19 | Can zones need fewer moves without measuring the whole page? | Yes: left and right leave them for something straight ahead (D9). In irregular panels the obvious arrows work 97.5 % of the time, reading 14 boxes instead of 68 |
 | P-21 | In a grid with an incomplete last row, where does "down" go from the last column? | To the last card of the grid |
+| P-15 | How do new elements join the single `Tab` stop? | Automatically, without observers: each zone catches up when focus moves in it or enters it |
 | P-20 | From the last card of a row, what does "right" do? | Nothing: it is the end of the row (D10) |
 | P-11 | Are the performance budgets met? | With zones, yes. With 500 elements in one zone, narrowly missed. Untested on slow devices |
 
@@ -41,7 +42,6 @@ Details in the [prototype results](../prototype/README.md).
 |---|---|---|
 | P-13 | Does the focus point always feel natural? | By hand, in `prototype/index.html`. The first session found an element that was hard to reach, now fixed |
 | P-14 | Do we need a simple way to set a target by hand, like `nav-up` or Android's `nextFocusUp`? | No case needed it so far. Decide with real layouts |
-| P-15 | How do new elements join the single `Tab` stop: a `refresh()` method, or automatically? | Before closing the API |
 | P-16 | Does a screen reader announce focus properly? | E4, by hand with VoiceOver |
 
 ## Deferred

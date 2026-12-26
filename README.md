@@ -8,7 +8,20 @@ Move focus with arrow keys: you are on an element, you press a direction, and fo
 - **Fast:** each key press measures only the elements involved, not the whole page.
 - **Accessible:** moves real DOM focus.
 
-**Status: prototype.** There is no library yet, only a [throwaway prototype](prototype/README.md) that you can open in a browser and a [lab](lab/README.md) that tests it on thousands of generated screens.
+**Status: v0.1 in progress, not on npm yet.** The engine works and is tested. The API may still change.
+
+```js
+import { createFocusRoot } from 'focus-first';
+import { keyboard } from 'focus-first/keyboard';
+
+const root = createFocusRoot(document.body);
+root.zone(document.querySelector('.row'), { remember: true });
+keyboard(root);
+```
+
+3.8 KB compressed, plus 0.5 KB for the keyboard. No dependencies. To try it, run `npm install` and `npm run dev`.
+
+The rule was chosen with a [prototype](prototype/README.md) and a [lab](lab/README.md) that follows every arrow on thousands of generated screens.
 
 ## Documentation
 

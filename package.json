@@ -1,0 +1,56 @@
+{
+  "name": "focus-first",
+  "version": "0.1.0",
+  "description": "Spatial navigation engine for the web: move focus with arrow keys. TV first, framework-agnostic.",
+  "keywords": [
+    "spatial-navigation",
+    "focus",
+    "arrow-keys",
+    "keyboard",
+    "tv",
+    "smart-tv",
+    "dpad",
+    "accessibility"
+  ],
+  "license": "MIT",
+  "author": "jarp",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jrodrigopuca/focus-first.git"
+  },
+  "homepage": "https://github.com/jrodrigopuca/focus-first#readme",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./keyboard": {
+      "types": "./dist/keyboard.d.ts",
+      "default": "./dist/keyboard.js"
+    },
+    "./dev": {
+      "types": "./dist/dev.d.ts",
+      "default": "./dist/dev.js"
+    }
+  },
+  "scripts": {
+    "dev": "vite --open /demo/",
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:browser": "npm run build && playwright test",
+    "size": "node scripts/size.mjs",
+    "check": "npm run typecheck && npm test && npm run test:browser && npm run size"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
