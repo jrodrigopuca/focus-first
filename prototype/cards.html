@@ -29,9 +29,8 @@
 <header>
   <h1>Cards with several elements</h1>
   <fieldset><legend>Inside a field, arrows:</legend>
-    <label><input type="radio" name="mode" value="a" checked> A · Leave at the edge of the text</label>
-    <label><input type="radio" name="mode" value="b"> B · Navigate until you press Enter</label>
-    <label><input type="radio" name="mode" value="today"> Today · Stay in the field</label>
+    <label><input type="radio" name="mode" value="b" checked> Navigate until you press Enter (chosen)</label>
+    <label><input type="radio" name="mode" value="a"> Leave at the edge of the text (rejected)</label>
   </fieldset>
   <p id="rule"></p>
 </header>
@@ -49,7 +48,7 @@ Second line</textarea></label></article>
   <article style="--hue:240" id="Panda"><h2>Panda</h2><div class="actions"><button>Open</button></div></article>
 </main>
 <script type="module">
-/* Compares two rules for the arrow keys inside a field. Neither the engine nor the keyboard adapter has them: they are only here. */
+/* Compares two rules for the arrow keys inside a field. The keyboard adapter has the chosen one; the rejected one is only here. */
 import { createFocusRoot } from '../src/index.ts';
 import { keyboard } from '../src/keyboard.ts';
 
@@ -57,8 +56,7 @@ const $ = (s) => document.querySelector(s), main = $('main'), state = $('#state'
 const ARROWS = { ArrowUp:'up', ArrowDown:'down', ArrowLeft:'left', ArrowRight:'right' };
 const RULES = {
   a: 'Arrows move the caret. Up and down leave a field of one line; left and right leave when the caret is at the edge. In several lines, they leave at the start or end of the text. Holding a key never leaves. The list and the slider keep their arrows: this rule does not solve them.',
-  b: 'Arrows always navigate, also over fields. Enter, or typing in a text field, starts using it. Escape ends it, and so does Enter except in several lines. A click starts using it at once, and so does Tab in text fields.',
-  today: 'The keyboard adapter of v0.1. Fields keep their arrows, so only Tab leaves them.',
+  b: 'Arrows navigate, also over fields. Enter, or typing in a text field, starts using it. Escape ends it, and so does Enter except in several lines. A click starts using it at once, and so does Tab in text fields.',
 };
 const FIELD = 'input,select,textarea', TEXT = 'input:not([type=range]),textarea';
 
@@ -73,11 +71,6 @@ main.querySelectorAll('article').forEach((el) => {
 const mode = () => $('[name=mode]:checked').value;
 let using = null, note = '';
 
-function use(el) {
-  using = el;
-  show();
-  if (el?.localName === 'select') try { el.showPicker(); } catch { /* older browsers: the arrows change the value */ }
-}
 function show() {
   const el = root.active, field = el?.matches(FIELD), waiting = mode() === 'b' && field && using !== el;
   main.querySelectorAll(FIELD).forEach((f) => { f.classList.toggle('waiting', waiting && f === el); f.classList.toggle('using', mode() === 'b' && f === using); });
@@ -96,33 +89,21 @@ function atEdge(el, dir) {
   return el.selectionStart === edge && el.selectionEnd === edge;
 }
 
-// Before the adapter, which ignores what is already prevented.
+// Rule A. In a field, the adapter does not get to see the arrows.
 document.addEventListener('keydown', (e) => {
   const el = e.target, dir = ARROWS[e.key];
-  if (!main.contains(el) || !el.matches(FIELD) || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
-  if (mode() === 'a' && dir && el.matches(TEXT)) {
-    if (!atEdge(el, dir)) return;
-    e.preventDefault(); // also keeps numbers from changing
-    if (!e.repeat) root.move(dir);
-  } else if (mode() === 'b' && using !== el) {
-    if (dir) { e.preventDefault(); root.move(dir); }
-    else if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) use(el); }
-    else if (e.key.length === 1 && el.matches(TEXT)) use(el);
-    else if (e.key.length === 1) e.preventDefault();
-  } else if (mode() === 'b' && (e.key === 'Escape' || (e.key === 'Enter' && el.localName !== 'textarea'))) {
-    if (e.key === 'Escape' || el.localName === 'select') e.preventDefault();
-    use(null);
-  }
+  if (mode() !== 'a' || !main.contains(el) || !el.matches(FIELD) || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+  e.stopPropagation();
+  if (!dir || !el.matches(TEXT) || !atEdge(el, dir)) return;
+  e.preventDefault(); // also keeps numbers from changing
+  if (!e.repeat) root.move(dir);
 }, true);
 
-main.addEventListener('pointerdown', (e) => { const el = e.target.closest('label')?.control ?? e.target; if (el.matches(FIELD)) { using = el; show(); } });
-// `dir` is null when focus arrives with Tab or a click.
-root.on('focus-change', ({ to, dir }) => { using = using === to || (!dir && to.matches(TEXT)) ? to : null; show(); });
-main.addEventListener('change', (e) => { if (e.target.localName === 'select') use(null); });
+root.on('focus-change', () => show());
 main.addEventListener('submit', (e) => { e.preventDefault(); note = ` Searched for “${e.target.elements[0].value}”.`; show(); });
 document.querySelectorAll('[name=mode]').forEach((r) => { r.onchange = () => { $('#rule').textContent = RULES[mode()]; $('#Crab button').focus(); show(); }; });
 
-keyboard(root, { target: main });
+keyboard(root, { target: main, onUse: (field) => { using = field; show(); } });
 $('#rule').textContent = RULES[mode()];
 $('#Crab button').focus();
 </script>

@@ -305,10 +305,14 @@ export declare const cone: Score;
 export interface KeyboardOptions {
   /** `event.key` → direction. Add the keys of your device here. */
   keys?: Readonly<Record<string, SpatialNavigationDirection>>;
+  /** Values of `event.key` that stop using a field. Add the "back" key of your device here. */
+  finishKeys?: readonly string[];
   /** Fewest milliseconds between moves while a key is held down. */
   repeatInterval?: number;
   /** Where to listen. By default, the document. */
   target?: EventTarget;
+  /** Called when someone starts using a field, and with `null` when they finish. Use it to show the difference. */
+  onUse?: (field: HTMLElement | null) => void;
 }
 export declare function keyboard(root: FocusRoot, options?: KeyboardOptions): () => void;
 

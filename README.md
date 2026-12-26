@@ -19,7 +19,7 @@ root.zone(document.querySelector('.row'), { remember: true });
 keyboard(root);
 ```
 
-4.3 KB compressed, plus 0.5 KB for the keyboard. No dependencies. To try it, run `npm install` and `npm run dev`.
+4.3 KB compressed, plus 1 KB for the keyboard. No dependencies. To try it, run `npm install` and `npm run dev`.
 
 The rule was chosen with a [prototype](prototype/README.md) and a [lab](lab/README.md) that follows every arrow on thousands of generated screens.
 

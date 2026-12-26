@@ -57,6 +57,7 @@ CSS Spatial Navigation is our main reference ([ADR-0008](adr/0008-w3c-reference.
 | D9 | A container is only left when it has no candidates | Left and right also leave it when nothing in it is straight ahead and there is something nearer straight ahead outside | In irregular panels, the obvious arrow failed 9 % of the time | [Lab](../lab/README.md): down to 2.5 %, together with D10 |
 | D10 | Left and right may go to an element of another row | With nothing straight ahead they do nothing, unless the element aside would otherwise be left out | At the end of a row, "right" went up to the row above | [Lab](../lab/README.md): in grids with an incomplete last row the obvious arrows work 100 % of the time |
 | D11 | The nearest element always wins | An element straight ahead that nobody else chooses wins over one that has another way in | Small cards below wide ones could not be reached | [Lab](../lab/README.md): 22 % fewer unreachable elements in the hardest screens |
+| D12 | In a field, arrows move the caret, and move focus when it cannot go any further | Arrows move focus until `Enter` starts using the field | One rule that also works for lists and sliders ([ADR-0012](adr/0012-enter-uses-fields.md)). It is in the keyboard adapter, not in the engine | By hand, in `prototype/cards.html` |
 
 **Additions,** not covered by the draft: `remember` (also present in `focusgroup`), `block`, `focus-change` and a replaceable score. All are optional.
 

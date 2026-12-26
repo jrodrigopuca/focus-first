@@ -276,15 +276,6 @@ test.describe('keyboard', () => {
     await page.evaluate(() => window.stop());
     await page.keyboard.press('ArrowRight'); expect(await active()).toBe('A');
   });
-  test('text fields keep their arrows, but a checkbox does not trap focus', async ({ page }) => {
-    const press = (type) => page.evaluate((type) => {
-      area.innerHTML = `<input type="${type}" id="field" style="position:absolute;left:0;top:0;width:100px;height:60px;margin:0">`; build({ B: [120, 0, 100, 60] });
-      const root = createFocusRoot(area), stop = keyboard(root); document.querySelector('#field').focus();
-      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true, composed: true })); stop(); const id = root.active.id; root.dispose(); return id;
-    }, type);
-    expect(await press('text')).toBe('field');
-    expect(await press('checkbox')).toBe('B');
-  });
   test('holding a key is limited to the chosen rate', async ({ page }) => {
     expect(await page.evaluate(() => {
       const e = build({ A: [0, 0, 100, 60], B: [120, 0, 100, 60], C: [240, 0, 100, 60] }), root = createFocusRoot(area); keyboard(root, { repeatInterval: 10000, keys: { d: 'right' } }); e.A.focus();

@@ -30,6 +30,7 @@ Performance targets are in the [engine budgets](engine.md#budgets).
 | Reachability | Vitest | Every element of ordinary screens can be reached; with the cone, also in the hardest ones |
 | Geometry | Playwright | Fixed boxes with an agreed target, including returning to the origin |
 | Real focus | Playwright | Keyboard journeys, scrolling, removed elements and Shadow DOM |
+| Fields and cards | Playwright | Arrows cross every kind of field without changing it, and cards never behave like a field |
 | Accessibility | Playwright and axe-core | [See above](#what-is-checked-automatically) |
 | Performance | Playwright | Number of boxes read per key press. Time is measured by hand, because it varies too much in CI |
 | Size | `npm run size` | Size budget |
