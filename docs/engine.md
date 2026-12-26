@@ -79,16 +79,46 @@ Rules:
 - It resets to the center when focus arrives by other means: `Tab`, a click or `focus()`.
 - With `remember`, the remembered element wins over the focus point.
 
-## Items
+## Boxes: items and zones
 
-An item is an optional handle for one element, to build components or effects on top of the engine. Elements do not need one to receive focus.
+An item is an optional handle for one element, to build components or effects on top of the engine. Elements do not need one to receive focus. A zone is the same thing with others inside: both are **boxes**, with the same members ([ADR-0010](adr/0010-boxes.md)).
+
+| | Item | Zone |
+|---|---|---|
+| `rect`, `distanceTo()` | Its box | The box of its container |
+| `focused` | It has focus | Something inside has it |
+| `neighbor()` | Where an arrow leads | The element or zone next to it |
+| `on('focus')`, `on('blur')` | It receives or loses focus | Focus enters or leaves; moving inside does not count |
+| `count` | – | Visible elements inside |
 
 ```ts
 const card = root.item(cardEl);
 card.on('focus', () => card.neighbor('right')?.element.classList.add('next'));
+
+const menu = root.zone(menuEl);
+menu.on('focus', () => menuEl.classList.add('open'));
+menu.on('blur', () => menuEl.classList.remove('open'));
 ```
 
 **What can be observed is focus, not position.** Browsers do not report when an element moves, so an observed position would need constant work and could be stale ([ADR-0009](adr/0009-live-measurement.md)). `rect`, `neighbor()` and `distanceTo()` measure when they are called instead. When using them on many elements, read everything first and change styles afterwards.
+
+## Which containers should be zones
+
+You decide, and zones are optional. Without them the whole screen is one zone. Declare **one for each group that one sees**: a row, a menu, a grid. They hardly change where arrows lead, but they make moves faster, let `Tab` jump from group to group, and can remember or block.
+
+Any reasonable split is fast enough. Median time per move with 2,000 cards and the CPU slowed 6×:
+
+| Zones × cards | Move |
+|---|---|
+| 1 × 2,000 | 24.5 ms |
+| 10 × 200 | 2.8 ms |
+| 63 × 32 | 1.4 ms |
+| 200 × 10 | 2.3 ms |
+| 500 × 4 | 7.5 ms |
+
+During development, `suggestZones(root)` from `focus-first/dev` looks at how the page is built and proposes containers. It changes nothing. It needs groups of usually three elements or more, so a card with two buttons is not one. It also points out zones that measure more than 200 boxes and containers that cover the elements of others.
+
+The engine does not guess zones by itself. Deducing them from distances would require measuring the whole page, and in rows it matched the intended zones in only 51 of 150 screens.
 
 ## Performance
 
@@ -127,7 +157,7 @@ A cache remains an option if a real slow device shows it is needed.
 | Boxes read per key press | At most the candidates of the zones searched |
 | Forced layouts per key press | At most 1 |
 | Search time per key press, 500 candidates in one zone, CPU slowed 6× | < 4 ms (v0.1 takes 3.5 ms) |
-| Size, minified and gzipped | < 6 KB (v0.1 takes 3.8 KB) |
+| Size, minified and gzipped | < 6 KB (v0.1 takes 4.2 KB) |
 
 A whole move also includes `focus()`, scrolling and `Tab` stops. Median in headless Chrome 159 on an Apple M1:
 
@@ -209,26 +239,41 @@ export interface ZoneOptions {
   score?: Score;
 }
 
-export interface Zone {
-  readonly element: HTMLElement;
-  /** Its elements go back to the zone around it. */
-  dispose(): void;
+export interface BoxEvent<B extends Box = Box> {
+  readonly box: B;
+  /** `null` when no arrow was involved. */
+  readonly dir: SpatialNavigationDirection | null;
 }
 
-/** Optional handle for one element. Nothing is stored: every member measures when it is used. */
-export interface Item {
+/** What elements and zones have in common. Nothing is stored: every member measures when it is used. */
+export interface Box {
   readonly element: HTMLElement;
   readonly rect: Rect;
+  /** In a zone, whether focus is on something inside. */
   readonly focused: boolean;
-  /** Where an arrow leads from here. Does not move focus. Event handlers are not taken into account. */
-  neighbor(dir: SpatialNavigationDirection): Item | null;
+  /** What is next to it. Does not move focus. Event handlers are not taken into account. */
+  neighbor(dir: SpatialNavigationDirection): Item | Zone | null;
   /** Pixels between the edges of both. 0 if they touch or overlap. */
-  distanceTo(other: Item): number;
-  /** `dir` is `null` when no arrow was involved. */
+  distanceTo(other: Box): number;
+  /** In a zone, when focus enters or leaves it. */
   on(
     type: 'focus' | 'blur',
-    listener: (event: { item: Item; dir: SpatialNavigationDirection | null }) => void,
+    listener: (event: BoxEvent<this>) => void,
   ): () => void;
+}
+
+/** Optional handle for one element. */
+export interface Item extends Box {
+  /** Where an arrow leads from here. */
+  neighbor(dir: SpatialNavigationDirection): Item | null;
+}
+
+/** A box that contains others. From outside, it competes like a large element. */
+export interface Zone extends Box {
+  /** Visible elements inside, including those of the zones it contains. */
+  readonly count: number;
+  /** Its elements go back to the zone around it. */
+  dispose(): void;
 }
 
 export interface FocusRootOptions {
@@ -275,6 +320,16 @@ export interface Reachability {
   readonly complete: boolean;
 }
 export declare function warnUnreachable(root: FocusRoot, options?: { from?: HTMLElement }): Reachability;
+
+export interface ZoneSuggestions {
+  /** Containers that would work well as zones. */
+  readonly add: readonly HTMLElement[];
+  /** Zones where every move measures more than 200 boxes, even after adding the suggested ones. */
+  readonly large: readonly HTMLElement[];
+  /** Zones, or groups that would be suggested, that cover elements outside them, or the other way around. */
+  readonly overlapping: readonly HTMLElement[];
+}
+export declare function suggestZones(root: FocusRoot): ZoneSuggestions;
 ```
 
 ```ts

@@ -178,9 +178,91 @@ test.describe('items', () => {
   test('focus and blur say which arrow was used, and dispose() stops them', async ({ page }) => {
     expect(await page.evaluate(() => {
       const e = build({ A: [0, 0, 100, 60], B: [130, 100, 100, 60] }), root = createFocusRoot(area), a = root.item(e.A), b = root.item(e.B), log = [];
-      a.on('blur', ({ dir }) => log.push(`A blur ${dir}`)); b.on('focus', ({ item, dir }) => log.push(`${item.element.id} focus ${dir}`));
+      a.on('blur', ({ dir }) => log.push(`A blur ${dir}`)); b.on('focus', ({ box, dir }) => log.push(`${box.element.id} focus ${dir}`));
       e.A.focus(); root.move('down'); const focused = [a.focused, b.focused]; e.A.focus(); e.B.focus(); root.dispose(); e.A.focus(); e.B.focus(); return [log, focused, a.distanceTo(b)];
     })).toEqual([['A blur down', 'B focus down', 'A blur null', 'B focus null'], [false, true], 50]);
+  });
+});
+
+test.describe('zones as boxes', () => {
+  test('share rect, distanceTo and neighbor with items, and count what they contain', async ({ page }) => {
+    expect(await page.evaluate(() => {
+      const { e, root, above, below } = rows(); build({ C: [0, 160, 100, 60] }); e.b3.style.display = 'none'; const side = (b) => b && b.element === above.element ? 'above' : b && b.element === below.element ? 'below' : b && b.element.id;
+      return [above.rect.width, above.distanceTo(below), above.distanceTo(root.item(e.b1)), root.item(e.a1).distanceTo(below), above.count, below.count,
+        side(above.neighbor('down')), side(below.neighbor('up')), side(below.neighbor('down')), side(above.neighbor('up')), below.neighbor('up') === above, root.active];
+    })).toEqual([400, 20, 20, 20, 3, 2, 'below', 'above', 'C', null, true, null]);
+  });
+  test('neighbor() respects `block` and gives nothing after dispose()', async ({ page }) => {
+    expect(await page.evaluate(() => { const { above, below } = rows({ block: ['down'] }, {}); const out = [above.neighbor('down'), below.neighbor('up') === above]; below.dispose(); return [...out, below.neighbor('up')]; })).toEqual([null, true, null]);
+  });
+  test('focus and blur fire when focus enters or leaves, not when it moves inside', async ({ page }) => {
+    expect(await page.evaluate(() => {
+      const { e, root, above, below } = rows(), log = []; for (const [n, z] of [['above', above], ['below', below]]) for (const type of ['focus', 'blur']) z.on(type, ({ box, dir }) => log.push(`${n} ${type} ${dir} ${box === z}`));
+      e.a1.focus(); root.move('right'); const inside = [above.focused, below.focused]; root.move('down'); const after = [above.focused, below.focused];
+      above.dispose(); e.a1.focus(); root.dispose(); e.b1.focus(); return [log, inside, after];
+    })).toEqual([['above focus null true', 'above blur down true', 'below focus down true', 'below blur null true'], [true, false], [false, true]]);
+  });
+  test('they also work in and around shadow roots', async ({ page }) => {
+    expect(await page.evaluate(() => {
+      const e = build({ A: [0, 0, 100, 60] }), host = document.createElement('div'), log = []; area.append(host);
+      host.attachShadow({ mode: 'open' }).innerHTML = `<div id="in" style="position:absolute;left:120px;top:0;width:260px;height:60px">${['B', 'C'].map((id, i) => `<button id="${id}" style="position:absolute;left:${120 * i}px;top:0;width:100px;height:60px"></button>`).join('')}</div>`;
+      const root = createFocusRoot(area), zone = root.zone(host.shadowRoot.querySelector('#in')); zone.on('focus', () => log.push('in')); zone.on('blur', () => log.push('out'));
+      e.A.focus(); root.move('right'); root.move('right'); const inside = [root.active.id, zone.focused]; root.move('left'); root.move('left'); return [log, inside, root.active.id];
+    })).toEqual([['in', 'out'], ['C', true], 'A']);
+  });
+  test('zones inside zones: the neighbor is the outermost one', async ({ page }) => {
+    expect(await page.evaluate(() => {
+      const outer = box(0, 100, 300, 100), inner = document.createElement('div'); inner.style.cssText = 'position:absolute;left:0;top:0;width:140px;height:100px'; outer.append(inner);
+      const e = { ...build({ A: [0, 0, 100, 60] }), ...build({ I: [0, 0, 100, 60] }, inner), ...build({ O: [160, 0, 100, 60] }, outer) };
+      const root = createFocusRoot(area), a = root.zone(outer), b = root.zone(inner);
+      const single = box(400, 100, 100, 100); build({ S: [0, 0, 100, 60] }, single); const s = root.zone(single);
+      return [s.neighbor('left') === a, b.neighbor('right') === root.item(e.O), b.neighbor('up') === root.item(e.A), a.count];
+    })).toEqual([true, true, true, 2]);
+  });
+});
+
+test.describe('suggestZones', () => {
+  const button = '<button style="width:60px;height:40px">x</button>';
+  const suggest = (page, html, declared = '') => page.evaluate(([html, declared]) => {
+    area.innerHTML = html; const root = createFocusRoot(area); if (declared) area.querySelectorAll(declared).forEach((el) => root.zone(el));
+    const name = (list) => list.map((el) => el.id || el.className || el.localName).join(' '), before = area.innerHTML, r = suggestZones(root);
+    return { add: name(r.add), large: name(r.large), overlapping: name(r.overlapping), untouched: before === area.innerHTML };
+  }, [html, declared]);
+  const rows3 = [1, 2, 3].map((n) => `<section><h2>Row</h2><div id="r${n}" style="overflow:auto;width:300px"><div style="display:flex;width:900px">${button.repeat(8)}</div></div></section>`).join('');
+
+  test('finds the menu and each row, choosing what scrolls, and is satisfied once they are zones', async ({ page }) => {
+    const html = `<nav id="menu">${button.repeat(4)}</nav><main>${rows3}</main>`;
+    expect(await suggest(page, html)).toEqual({ add: 'menu r1 r2 r3', large: '', overlapping: '', untouched: true });
+    expect(await suggest(page, html, '#menu,#r1,#r2,#r3')).toEqual({ add: '', large: '', overlapping: '', untouched: true });
+  });
+  test('a list of cards with two buttons each is not split into cards', async ({ page }) => {
+    const cards = `<ul>${`<li>${button.repeat(2)}</li>`.repeat(6)}</ul>`;
+    expect((await suggest(page, cards)).add).toBe('');
+    expect((await suggest(page, `<nav id="menu">${button.repeat(4)}</nav>${cards}`)).add).toBe('menu ul');
+  });
+  test('says when a zone is too large, and how to split it if the page has groups', async ({ page }) => {
+    expect(await suggest(page, `<div id="grid">${button.repeat(250)}</div>`)).toMatchObject({ add: '', large: 'area' });
+    expect(await suggest(page, `<div id="a">${button.repeat(150)}</div><div id="b">${button.repeat(150)}</div>`)).toMatchObject({ add: 'a b', large: '' });
+  });
+  test('too many zones are grouped by the containers around them', async ({ page }) => {
+    const html = [1, 2, 3].map((n) => `<div id="g${n}">${`<div class="z">${button.repeat(3)}</div>`.repeat(80)}</div>`).join('');
+    expect(await suggest(page, html, '.z')).toMatchObject({ add: 'g1 g2 g3', large: '' });
+    const all = (await suggest(page, html)).add.split(' '); expect(all.filter((n) => n === 'z')).toHaveLength(240); expect(all.filter((n) => n !== 'z')).toEqual(['g1', 'g2', 'g3']);
+  });
+  test('cards scrolled out of a row do not count as covering the menu beside it', async ({ page }) => {
+    const html = `<nav id="menu" style="position:absolute;left:0;top:0;width:80px">${button.repeat(4)}</nav>${[0, 60].map((y, i) => `<div id="r${i}" style="position:absolute;left:100px;top:${y}px;width:300px;overflow:auto"><div style="width:900px">${button.repeat(12)}</div></div>`).join('')}`;
+    const scrolled = (declared) => page.evaluate(([html, declared]) => {
+      area.innerHTML = html; for (const id of ['r0', 'r1']) area.querySelector(`#${id}`).scrollLeft = 200; const root = createFocusRoot(area);
+      if (declared) area.querySelectorAll('[id]').forEach((el) => root.zone(el)); const r = suggestZones(root); return [r.add.map((e) => e.id), r.overlapping.map((e) => e.id)];
+    }, [html, declared]);
+    expect(await scrolled(false)).toEqual([['menu', 'r0', 'r1'], []]);
+    expect(await scrolled(true)).toEqual([[], []]);
+  });
+  test('groups that cover the elements of others are not suggested, but a negative margin is fine', async ({ page }) => {
+    const group = (id, style) => `<div id="${id}" style="${style}">${button.repeat(5)}</div>`;
+    expect(await suggest(page, group('a', 'height:40px') + group('b', 'position:absolute;top:20px'))).toMatchObject({ add: '', overlapping: 'a b' });
+    expect(await suggest(page, group('a', '') + group('b', '') + '<button style="position:absolute;left:0;top:0">Floating</button>')).toMatchObject({ add: 'b', overlapping: 'a' });
+    expect(await suggest(page, group('a', 'padding:20px 0;margin:-10px 0') + group('b', 'padding:20px 0;margin:-10px 0'))).toMatchObject({ add: 'a b', overlapping: '' });
   });
 });
 

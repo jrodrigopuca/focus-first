@@ -10,6 +10,8 @@ src/
   keyboard.ts    Standard keyboard → move(). Only imports engine types
   dev.ts         Warns about elements that arrow keys cannot reach. Not for production
   root.ts        Zones, focus and Tab stops
+  box.ts         What items and zones have in common
+  suggest.ts     Which containers would work well as zones. Development only
   select.ts      Which box an arrow leads to. No DOM
   cone.ts        The cone score
   geometry.ts, dom.ts, explore.ts, internals.ts, types.ts

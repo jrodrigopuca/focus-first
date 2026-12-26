@@ -1,7 +1,7 @@
 /* Runs inside the page: small helpers to build screens. */
 import * as engine from '/dist/index.js';
 import { keyboard } from '/dist/keyboard.js';
-import { warnUnreachable } from '/dist/dev.js';
+import { suggestZones, warnUnreachable } from '/dist/dev.js';
 
 const area = document.querySelector('#area');
 const build = (boxes, parent = area) => Object.fromEntries(Object.entries(boxes).map(([id, [x, y, w, h]]) => {
@@ -27,4 +27,4 @@ const rows = (options = {}, second = options) => {
 };
 const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
 const stops = () => [...area.querySelectorAll('button')].filter((b) => b.tabIndex === 0).map((b) => b.id).join(' ');
-Object.assign(window, { ...engine, keyboard, warnUnreachable, area, build, box, rows, frame, stops, ready: true });
+Object.assign(window, { ...engine, keyboard, suggestZones, warnUnreachable, area, build, box, rows, frame, stops, ready: true });

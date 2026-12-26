@@ -16,6 +16,8 @@ export interface Entry {
 export interface Candidate extends Entry {
   readonly rect: Rect;
   readonly remembered?: boolean;
+  /** The outermost zone that was entered to get here. */
+  readonly through?: ZoneState;
 }
 
 /** Where one is: an element, its box and the focus point. */
@@ -30,6 +32,7 @@ export interface Target extends Candidate {
 
 export interface Internals {
   readonly rootZone: ZoneState;
+  zones(): ZoneState[];
   entries(zone: ZoneState, flat?: boolean): Entry[];
   measure(list: readonly Entry[]): Candidate[];
   find(dir: Direction, origin: State): Target | null;

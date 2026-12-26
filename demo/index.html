@@ -19,15 +19,19 @@
   .card:focus { outline:4px solid var(--focus); outline-offset:4px; background:hsl(var(--hue) 50% 44%); }
   .card[data-arrow] { opacity:1; box-shadow:0 0 0 3px #fff, 0 0 26px hsl(var(--hue) 80% 60%); }
   .card[data-arrow]::after { content:attr(data-arrow); position:absolute; top:6px; right:6px; min-width:28px; padding:3px 6px; border-radius:7px; background:#fff; color:#101216; font-size:17px; }
+  main > * { outline:2px solid transparent; outline-offset:-8px; }
+  main > .active { background:#ffffff0d; outline-color:#ffd34d88; }
+  main > .suggested { outline:2px dashed #6cc7ff; }
   @media (prefers-reduced-motion:reduce) { .card { transition:none; } }
 </style>
 </head>
 <body>
 <header>
   <h1 style="margin:0">focus-first</h1>
-  <p>Use the arrow keys. The cards that light up are where each arrow would take you.</p>
+  <p>Use the arrow keys. The cards that light up are where each arrow would take you. <span id="where"></span></p>
   <label><input type="checkbox" id="fade" checked> Dim by distance</label>
   <label><input type="checkbox" id="cone"> Cone score</label>
+  <label><input type="checkbox" id="zones" checked> Zones</label>
   <button id="shuffle">Shuffle</button>
   <button id="add">Add a card to the row</button>
 </header>
@@ -35,6 +39,7 @@
 <script type="module">
 import { cone, createFocusRoot } from '../src/index.ts';
 import { keyboard } from '../src/keyboard.ts';
+import { suggestZones } from '../src/dev.ts';
 
 const $ = (s) => document.querySelector(s), main = $('main'), board = $('#board'), row = $('#row');
 const ARROW = { up:'↑', down:'↓', left:'←', right:'→' };
@@ -60,8 +65,19 @@ const cards = () => [...main.querySelectorAll('.card')].map((el) => root.item(el
 function start() {
   if (root) { stop(); root.dispose(); }
   root = createFocusRoot(main);
-  root.zone(board, $('#cone').checked ? { score: cone } : {});
-  root.zone(row, { remember: true });
+  [board, row].forEach((el) => { el.className = ''; });
+  $('#where').textContent = '';
+  if ($('#zones').checked) {
+    const zones = [[root.zone(board, $('#cone').checked ? { score: cone } : {}), 'the board'], [root.zone(row, { remember: true }), 'the row']];
+    for (const [zone, name] of zones) {
+      zone.on('focus', () => { zone.element.classList.add('active'); $('#where').textContent = `You are in ${name}: ${zone.count} cards.`; });
+      zone.on('blur', () => zone.element.classList.remove('active'));
+    }
+  } else {
+    const { add } = suggestZones(root);
+    add.forEach((el) => el.classList.add('suggested'));
+    $('#where').textContent = `No zones. Suggested: ${add.length}, drawn with dashes.`;
+  }
   stop = keyboard(root, { target: main });
   root.on('focus-change', ({ to }) => light(root.item(to)));
 }
@@ -86,6 +102,7 @@ main.addEventListener('focusin', (e) => { current = e.target; });
 const again = () => { const el = current; el.blur(); el.focus(); };
 $('#fade').onchange = again;
 $('#add').onclick = () => { addCard(); again(); };
+$('#zones').onchange = () => { $('#cone').disabled = !$('#zones').checked; start(); again(); };
 $('#cone').onchange = () => { start(); again(); };
 $('#shuffle').onclick = () => { board.append(...[...board.children].sort(() => Math.random() - 0.5)); again(); };
 start(); again();

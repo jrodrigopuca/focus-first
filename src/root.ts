@@ -1,10 +1,12 @@
 import { bottom, center, clamp, draftDistance, gap, isVertical, overlaps, right, sideOverlap } from './geometry.js';
 import { deepActive, isFocusableElement, isVisible, isWithin, parentOf, walk } from './dom.js';
+import { ItemBox, ZoneBox } from './box.js';
+import type { Host } from './box.js';
 import { internals } from './internals.js';
 import type { Candidate, Entry, State, Target, ZoneState } from './internals.js';
 import { Level, select, selectByScore } from './select.js';
 import type {
-  FocusEvents, FocusRoot, FocusRootOptions, Item, Point, Rect, Score, SpatialNavigationDirection as Direction, ZoneOptions,
+  FocusEvents, FocusRoot, FocusRootOptions, Item, Point, Rect, Score, SpatialNavigationDirection as Direction, Zone, ZoneOptions,
 } from './types.js';
 
 export function createFocusRoot(container: HTMLElement, { score }: FocusRootOptions = {}): FocusRoot {
@@ -14,7 +16,6 @@ export function createFocusRoot(container: HTMLElement, { score }: FocusRootOpti
   /** Elements whose `tabindex` we changed, with the attribute they had. */
   const managed = new Map<HTMLElement, string | null>();
   const items = new WeakMap<HTMLElement, Item>();
-  const itemListeners = new Set<() => void>();
   /** Focus point, relative to its element. */
   let point: { el: HTMLElement; dx: number; dy: number } | null = null;
   /** Used when the focused element disappears. */
@@ -23,22 +24,31 @@ export function createFocusRoot(container: HTMLElement, { score }: FocusRootOpti
   /** Boxes already measured. Only while `explore()` runs. */
   let snapshot: Map<HTMLElement, { rect: Rect; visible: boolean }> | null = null;
 
+  const host: Host = {
+    active: () => deepActive(doc),
+    arrow: () => moving && moving.dir,
+    besideItem,
+    besideZone,
+    count: (zone) => measure(entries(zone, true)).length,
+    remove: removeZone,
+    listening: new Map(),
+  };
   const rootZone = addZone(container, score ? { score } : {});
 
   /* ---------- zones ---------- */
 
   function addZone(element: HTMLElement, options: ZoneOptions): ZoneState {
-    const zone: ZoneState = {
-      element, options, last: null, tabStop: null,
-      dispose() {
-        if (zone === rootZone || zones.get(element) !== zone) return;
-        const around = parentZone(zone);
-        zones.delete(element);
-        syncTabStops([around]);
-      },
-    };
+    const zone = new ZoneBox(host, element, options);
     zones.set(element, zone);
     return zone;
+  }
+
+  function removeZone(zone: ZoneState): void {
+    if (zone === rootZone || zones.get(zone.element) !== zone) return;
+    const around = parentZone(zone);
+    zones.delete(zone.element);
+    host.listening.forEach((box, off) => { if (box === zone) off(); });
+    syncTabStops([around]);
   }
 
   function zoneOf(el: Element | null): ZoneState | null {
@@ -107,7 +117,7 @@ export function createFocusRoot(container: HTMLElement, { score }: FocusRootOpti
         : select(origin, pool, dir, entering ? Level.Base : Level.Full) || (entering && pool[0]) || null;
       if (!best || !best.zone) return best;
       const inner = enter(best.zone, origin, dir);
-      if (inner) return inner;
+      if (inner) return { ...inner, through: best.zone };
       pool = pool.filter((c) => c !== best); // empty zone
     }
     return null;
@@ -259,35 +269,22 @@ export function createFocusRoot(container: HTMLElement, { score }: FocusRootOpti
   /* ---------- items ---------- */
 
   function item(el: HTMLElement): Item {
-    const known = items.get(el);
-    if (known) return known;
-    const self: Item = {
-      element: el,
-      get rect() { return el.getBoundingClientRect(); },
-      get focused() { return deepActive(doc) === el; },
-      neighbor(dir) {
-        if (!el.isConnected || !isWithin(el, container)) return null;
-        const target = find(dir, stateOf(el));
-        return target && item(target.el);
-      },
-      distanceTo(other) {
-        const a = self.rect;
-        const b = other.rect;
-        return Math.hypot(Math.max(0, b.x - right(a), a.x - right(b)), Math.max(0, b.y - bottom(a), a.y - bottom(b)));
-      },
-      on(type, fn) {
-        const listener = (): void => fn({ item: self, dir: moving ? moving.dir : null });
-        const off = (): void => {
-          el.removeEventListener(type, listener);
-          itemListeners.delete(off);
-        };
-        el.addEventListener(type, listener);
-        itemListeners.add(off);
-        return off;
-      },
-    };
-    items.set(el, self);
-    return self;
+    let box = items.get(el);
+    if (!box) items.set(el, (box = new ItemBox(host, el)));
+    return box;
+  }
+
+  function besideItem(el: HTMLElement, dir: Direction): Item | null {
+    const target = el.isConnected && isWithin(el, container) ? find(dir, stateOf(el)) : null;
+    return target && item(target.el);
+  }
+
+  /** The zone takes part in the search as if it were an element of the zone around it. */
+  function besideZone(zone: ZoneState, dir: Direction): Item | Zone | null {
+    const { element, rect } = zone;
+    if (zones.get(element) !== zone || !element.isConnected || (zone.options.block || []).includes(dir)) return null;
+    const target = find(dir, { el: element, rect, point: center(rect), zone: parentZone(zone) });
+    return target && (target.through || item(target.el));
   }
 
   /* ---------- public ---------- */
@@ -327,11 +324,11 @@ export function createFocusRoot(container: HTMLElement, { score }: FocusRootOpti
       managed.clear();
       zones.clear();
       listeners.clear();
-      itemListeners.forEach((off) => off());
+      host.listening.forEach((_, off) => off());
     },
   };
   internals.set(root, {
-    rootZone, entries, measure, find, landing, zoneOf,
+    rootZone, zones: () => [...zones.values()], entries, measure, find, landing, zoneOf,
     active: () => { const o = getOrigin(); return o && o.el; },
     withSnapshot(run) {
       snapshot = new Map();

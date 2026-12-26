@@ -1,6 +1,6 @@
 import type { Point, Rect, SpatialNavigationDirection as Direction } from './types.js';
 
-export interface Box {
+export interface Shape {
   readonly rect: Rect;
 }
 

@@ -52,26 +52,41 @@ export interface ZoneOptions {
   score?: Score;
 }
 
-export interface Zone {
-  readonly element: HTMLElement;
-  /** Its elements go back to the zone around it. */
-  dispose(): void;
+export interface BoxEvent<B extends Box = Box> {
+  readonly box: B;
+  /** `null` when no arrow was involved. */
+  readonly dir: SpatialNavigationDirection | null;
 }
 
-/** Optional handle for one element. Nothing is stored: every member measures when it is used. */
-export interface Item {
+/** What elements and zones have in common. Nothing is stored: every member measures when it is used. */
+export interface Box {
   readonly element: HTMLElement;
   readonly rect: Rect;
+  /** In a zone, whether focus is on something inside. */
   readonly focused: boolean;
-  /** Where an arrow leads from here. Does not move focus. Event handlers are not taken into account. */
-  neighbor(dir: SpatialNavigationDirection): Item | null;
+  /** What is next to it. Does not move focus. Event handlers are not taken into account. */
+  neighbor(dir: SpatialNavigationDirection): Item | Zone | null;
   /** Pixels between the edges of both. 0 if they touch or overlap. */
-  distanceTo(other: Item): number;
-  /** `dir` is `null` when no arrow was involved. */
+  distanceTo(other: Box): number;
+  /** In a zone, when focus enters or leaves it. */
   on(
     type: 'focus' | 'blur',
-    listener: (event: { item: Item; dir: SpatialNavigationDirection | null }) => void,
+    listener: (event: BoxEvent<this>) => void,
   ): () => void;
+}
+
+/** Optional handle for one element. */
+export interface Item extends Box {
+  /** Where an arrow leads from here. */
+  neighbor(dir: SpatialNavigationDirection): Item | null;
+}
+
+/** A box that contains others. From outside, it competes like a large element. */
+export interface Zone extends Box {
+  /** Visible elements inside, including those of the zones it contains. */
+  readonly count: number;
+  /** Its elements go back to the zone around it. */
+  dispose(): void;
 }
 
 export interface FocusRootOptions {

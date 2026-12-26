@@ -1,6 +1,9 @@
 import { explore } from './explore.js';
 import type { FocusRoot } from './types.js';
 
+export { suggestZones } from './suggest.js';
+export type { ZoneSuggestions } from './suggest.js';
+
 export interface Reachability {
   readonly start: HTMLElement | null;
   readonly unreachable: readonly HTMLElement[];

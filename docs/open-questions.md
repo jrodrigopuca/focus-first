@@ -33,6 +33,7 @@ Details in the [prototype results](../prototype/README.md).
 | P-19 | Can zones need fewer moves without measuring the whole page? | Yes: left and right leave them for something straight ahead (D9). In irregular panels the obvious arrows work 97.5 % of the time, reading 14 boxes instead of 68 |
 | P-21 | In a grid with an incomplete last row, where does "down" go from the last column? | To the last card of the grid |
 | P-15 | How do new elements join the single `Tab` stop? | Automatically, without observers: each zone catches up when focus moves in it or enters it |
+| P-22 | Who decides the zones? | The developer, one for each group that one sees, with the help of `suggestZones()` ([ADR-0010](adr/0010-boxes.md)) |
 | P-20 | From the last card of a row, what does "right" do? | Nothing: it is the end of the row (D10) |
 | P-11 | Are the performance budgets met? | With zones, yes. With 500 elements in one zone, narrowly missed. Untested on slow devices |
 
