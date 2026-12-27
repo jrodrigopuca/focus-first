@@ -89,11 +89,21 @@
   }
 
   /**
+   * `behind`: `b` partly covers `a`, but lies mostly beyond it, so they are not in the same row.
+   * Comparing the centers avoids that two boxes are behind each other.
+   */
+  function isBehind(a, b, dir) {
+    const p = center(a), q = center(b);
+    const ahead = { down: q.y - p.y, up: p.y - q.y, right: q.x - p.x, left: p.x - q.x }[dir];
+    return ahead > 0 && touches(a, b, dir);
+  }
+
+  /**
    * mode 'draft': the draft's formula alone.
    * mode 'point': sideways distance measured from the focus point (second version, kept to compare).
    * mode 'row':   the draft picks the nearest row; the focus point picks within that row.
    */
-  function selectDraft(origin, list, dir, mode, { touch = false, inside = false, firstRow = false, small = false, end = false, lonely = false, entering = false } = {}) {
+  function selectDraft(origin, list, dir, mode, { touch = false, inside = false, firstRow = false, behind = false, small = false, end = false, lonely = false, entering = false } = {}) {
     if (typeof mode === 'function') return mode(origin, list, dir); // experimental rule, see lab/
     const { rect, point } = origin;
 
@@ -126,7 +136,7 @@
     if (!lonely || entering || !winner || list.length > 100) return winner;
     // `lonely`: an element straight ahead that nobody on the screen chooses takes the place of the winner,
     // if the winner has another way in. Otherwise it could never be reached. Up to 100 candidates, because it looks at all of them.
-    const self = { rect }, all = [...list, self], rules = { touch, inside, firstRow, small, end };
+    const self = { rect }, all = [...list, self], rules = { touch, inside, firstRow, behind, small, end };
     const straight = nearestFew(pool.filter((c) => c !== winner && sideOverlap(rect, c.rect, dir) > 1), 3);
     const alone = straight.find((c) => facing(c, OPPOSITE[dir], all) === self && isOrphan(c, all, rules) && !hasWayIn(c, null, all, rules));
     return alone && hasWayIn(winner, self, all, rules) ? alone : winner;
@@ -143,7 +153,7 @@
       // allowed towards an element that nobody reaches in a straight line, so that it is not left out.
       if (end && !entering && !vertical(dir) && !candidates.some((c) => sideOverlap(rect, c.rect, dir) > 1)) {
         const all = [...list, { rect }]; // with the current element, which may be the one they choose
-        candidates = nearestFew(candidates, 3).filter((c) => isOrphan(c, all, { touch, inside, firstRow, small }));
+        candidates = nearestFew(candidates, 3).filter((c) => isOrphan(c, all, { touch, inside, firstRow, behind, small }));
       }
       // Browsers round boxes to fractions of a pixel. Without a tolerance, that rounding would decide ties.
       const byDraft = (boxes) => minBy(boxes, (c) => draftDistance(rect, c.rect, dir), 0.5);
@@ -155,7 +165,7 @@
         ? r.y < bottom(n) && bottom(r) > n.y
         : r.x < right(n) && right(r) > n.x);
       // `firstRow`: whatever lies entirely beyond another box of the row is not in the first row.
-      if (firstRow) row = row.filter((c) => !row.some((b) => b !== c && gap(b.rect, c.rect, dir) >= 0));
+      if (firstRow) row = row.filter((c) => !row.some((b) => b !== c && (gap(b.rect, c.rect, dir) >= 0 || (behind && isBehind(b.rect, c.rect, dir)))));
       const aside = ({ rect: r }) => vertical(dir)
         ? Math.max(0, r.x - point.x, point.x - right(r))
         : Math.max(0, r.y - point.y, point.y - bottom(r));
@@ -263,7 +273,7 @@
   const LRUD_KEYS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
 
   /** Found in the lab (see lab/README.md). They can be turned off, to compare. */
-  const IMPROVEMENTS = { touch: true, inside: true, firstRow: true, small: true, exit: true, end: true, lonely: true };
+  const IMPROVEMENTS = { touch: true, inside: true, firstRow: true, behind: true, small: true, exit: true, end: true, lonely: true };
 
   function createFocusRoot(container, { strategy = 'ours', roving = true, improvements = IMPROVEMENTS, score } = {}) {
     const zones = new Map();

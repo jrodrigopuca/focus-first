@@ -6,6 +6,8 @@ const used = (page) => page.evaluate(() => window.uses.splice(0).join(' '));
 /** `html` on the left and a button on the right, with ids "it" and "next". */
 const open = (page, html, options = {}) => page.evaluate(([html, options]) => {
   area.innerHTML = `<form><div id="slot" style="position:absolute;left:120px;top:0;width:160px;height:60px">${html}</div></form>`;
+  // Fields are wider on some systems. Layouts where they cover their neighbors are tested with the engine.
+  const it = document.querySelector('#it'); if (it.matches('input:not([type=radio],[type=checkbox]),select,textarea')) it.style.cssText = 'box-sizing:border-box;width:150px';
   build({ prev: [0, 0, 100, 60], next: [300, 0, 100, 60] });
   window.uses = []; window.sent = 0; area.querySelector('form').onsubmit = (e) => { e.preventDefault(); window.sent++; };
   window.root = createFocusRoot(area); window.stop = keyboard(root, { ...options, onUse: (el) => uses.push(el ? el.id : 'end') });

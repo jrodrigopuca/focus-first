@@ -28,7 +28,7 @@ The algorithm follows [CSS Spatial Navigation](https://drafts.csswg.org/css-spat
    distance = euclidean + displacement − alignment − √overlap
    ```
 
-   Then, among the candidates in the **same row** as that one (or the same column, when moving sideways), the closest to the [focus point](#focus-point) wins (D1). Whatever lies entirely beyond another box is not in the row. In short: *the draft picks the row, and the focus point picks within it.*
+   Then, among the candidates in the **same row** as that one (or the same column, when moving sideways), the closest to the [focus point](#focus-point) wins (D1). Whatever lies beyond another box is not in the row, even if it covers part of it (D7). In short: *the draft picks the row, and the focus point picks within it.*
 
 4. Differences of up to 1 px to the focus point are a tie, so that rounding in the browser does not decide. In a tie the smaller element wins, because it has fewer ways in, and then DOM order. Two rules refine the choice:
    - **End of the row:** if nothing is straight ahead, left and right do nothing, unless there is an element aside that none of its own neighbors would choose (D10).

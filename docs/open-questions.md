@@ -47,7 +47,7 @@ Details in the [prototype results](../prototype/README.md).
 |---|---|---|
 | P-13 | Does the focus point always feel natural? | By hand, in `prototype/index.html`. The first session found an element that was hard to reach, now fixed |
 | P-14 | Do we need a simple way to set a target by hand, like `nav-up` or Android's `nextFocusUp`? | No case needed it so far. Decide with real layouts |
-| P-26 | Does the rule for fields work with the on-screen keyboard of a TV? | On a real TV |
+| P-26 | Does the rule for fields work with the on-screen keyboard of a TV? | On a real TV, with `npm run tv`, which also shows which keys reach the page |
 
 ## Deferred
 

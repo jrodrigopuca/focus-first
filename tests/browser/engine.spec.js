@@ -22,6 +22,9 @@ const GEOMETRY = [
   ['edges that touch', { A: [0, 0, 100, 60], B: [100, 0, 100, 60], C: [200, 0, 100, 60] }, 'A', 'right', 'B'],
   ['right at the end of an incomplete row does nothing', { A: [0, 0, 100, 60], B: [120, 0, 100, 60], C: [240, 0, 100, 60], D: [0, 80, 100, 60], E: [120, 80, 100, 60] }, 'E', 'right', 'E'],
   ['down from the last column goes to the last card', { A: [0, 0, 100, 60], B: [120, 0, 100, 60], C: [240, 0, 100, 60], D: [0, 80, 100, 60] }, 'C', 'down', 'D'],
+  ['a field that covers 2 px of its neighbor is not skipped', { A: [0, 0, 100, 60], field: [120, 0, 182, 22], next: [300, 0, 100, 60] }, 'A', 'right', 'field'],
+  ['nor if it covers 15 px', { A: [0, 0, 100, 60], field: [120, 0, 195, 22], next: [300, 0, 100, 60] }, 'A', 'right', 'field'],
+  ['and the neighbor comes next', { A: [0, 0, 100, 60], field: [120, 0, 182, 22], next: [300, 0, 100, 60] }, 'A', 'right right', 'next'],
   ['a card that nobody would choose is still reached', { Dolphin: [402, 1, 381, 144], Penguin: [837, 89, 61, 95], Turtle: [312, 162, 77, 46], Llama: [620, 266, 97, 44], Squid: [451, 325, 93, 176], Rooster: [805, 333, 136, 101] }, 'Dolphin', 'down', 'Llama'],
 ];
 

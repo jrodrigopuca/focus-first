@@ -22,7 +22,8 @@
   "type": "module",
   "sideEffects": false,
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "exports": {
     ".": {
@@ -40,12 +41,14 @@
   },
   "scripts": {
     "dev": "vite --open /demo/",
+    "tv": "vite build --config vite.tv.config.js && vite preview --config vite.tv.config.js --host",
     "build": "vite build && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:browser": "npm run build && playwright test",
     "size": "node scripts/size.mjs",
-    "check": "npm run typecheck && npm test && npm run test:browser && npm run size"
+    "check": "npm run typecheck && npm test && npm run test:browser && npm run size",
+    "prepublishOnly": "npm run check"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

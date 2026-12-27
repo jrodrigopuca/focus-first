@@ -67,8 +67,8 @@ function pickInRow<T extends Shape>({ rect, point }: Origin, pool: readonly T[],
 
   const n = nearest.rect;
   const band = candidates.filter(({ rect: r }) => (vertical ? r.y < bottom(n) && bottom(r) > n.y : r.x < right(n) && right(r) > n.x));
-  // Whatever lies entirely beyond another box is not in the row.
-  const row = band.filter((c) => !band.some((b) => b !== c && gap(b.rect, c.rect, dir) >= 0));
+  // Whatever lies beyond another box is not in the row.
+  const row = band.filter((c) => !band.some((b) => b !== c && isBehind(b.rect, c.rect, dir)));
 
   const aside = ({ rect: r }: T): number =>
     vertical ? Math.max(0, r.x - point.x, point.x - right(r)) : Math.max(0, r.y - point.y, point.y - bottom(r));
@@ -129,6 +129,15 @@ function touches(a: Rect, b: Rect, dir: Direction): boolean {
   if (!overlaps(a, b) || contains(a, b) || contains(b, a)) return false;
   const shift = { down: bottom(a) - b.y, up: bottom(b) - a.y, right: right(a) - b.x, left: right(b) - a.x };
   return shift[dir] === Math.min(shift.down, shift.up, shift.right, shift.left);
+}
+
+/** `b` lies beyond `a`, or mostly beyond it if it partly covers it. Comparing centers, two boxes are never behind each other. */
+function isBehind(a: Rect, b: Rect, dir: Direction): boolean {
+  if (gap(a, b, dir) >= 0) return true;
+  const p = center(a);
+  const q = center(b);
+  const ahead = { down: q.y - p.y, up: p.y - q.y, right: q.x - p.x, left: p.x - q.x };
+  return ahead[dir] > 0 && touches(a, b, dir);
 }
 
 /** On which side of `outer` lies `inner`, relative to the size of `outer`. */

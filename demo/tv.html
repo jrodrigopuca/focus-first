@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>focus-first on a TV</title>
+<style>
+  html { background:#101216; color:#eceff4; font:22px/1.35 system-ui,sans-serif; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px 32px; }
+  h1 { font-size:30px; margin:0; } h2 { font-size:22px; margin:18px 0 10px; } a { color:#8ec5ff; }
+  #said { font-size:28px; font-weight:700; color:#ffd34d; margin:12px 0; min-height:1.4em; }
+  main { display:grid; grid-template-columns:repeat(4,1fr); grid-gap:22px; }
+  main > div { display:flex; flex-direction:column; justify-content:flex-end; }
+  main button, main input, main select, main a { width:100%; height:76px; padding:0 16px; font:inherit; color:#fff; background:#26303f; border:1px solid #fff5; border-radius:12px; }
+  main a { display:flex; align-items:center; justify-content:center; } main input[type=checkbox], main input[type=range] { padding:0; }
+  main :focus { outline:6px solid #ffd34d; outline-offset:4px; } main .using { outline-color:#6cc7ff; outline-style:double; }
+  #keys { margin:0; padding:0; list-style:none; font-family:ui-monospace,monospace; font-size:19px; min-height:9.5em; }
+  dl { display:grid; grid-template-columns:auto 1fr; grid-gap:4px 20px; margin:0; font-size:18px; } dt { color:#a7b0bf; } dd { margin:0; word-break:break-word; }
+</style>
+</head>
+<body>
+<h1>focus-first on a TV</h1>
+<p id="said" role="status">Loading the engine…</p>
+<main>
+  <button>Crab</button><button>Owl</button><button>Fox</button><button>Llama</button>
+  <div><label for="search">Search</label><input id="search" type="search" value="night birds"></div>
+  <div><label for="volume">Volume</label><input id="volume" type="range" value="50" step="10"></div>
+  <div><label for="quality">Quality</label><select id="quality"><option>Low</option><option selected>Medium</option><option>High</option></select></div>
+  <div><label for="autoplay">Autoplay</label><input id="autoplay" type="checkbox"></div>
+</main>
+<h2>Last keys that reached the page</h2>
+<ul id="keys"><li>None yet. If the arrows move a pointer, this browser keeps them for itself.</li></ul>
+<h2>This browser</h2>
+<dl id="info"></dl>
+
+<!-- Old syntax on purpose: this part must work even where the engine does not. -->
+<script>
+  var keys = document.getElementById('keys'), said = document.getElementById('said'), first = true;
+  function log(e) {
+    if (first) { keys.innerHTML = ''; first = false; }
+    var li = document.createElement('li');
+    li.textContent = e.type + '  key="' + e.key + '"  code="' + e.code + '"  keyCode=' + e.keyCode + (e.repeat ? '  held' : '');
+    keys.insertBefore(li, keys.firstChild);
+    if (keys.children.length > 6) keys.removeChild(keys.lastChild);
+  }
+  addEventListener('keydown', log, true);
+  addEventListener('error', function (e) { said.textContent = 'Error: ' + e.message; });
+  addEventListener('unhandledrejection', function (e) { said.textContent = 'Error: ' + e.reason; });
+  function can(selector) { try { document.querySelector(selector); return true; } catch (x) { return false; } }
+  var info = {
+    'User agent': navigator.userAgent,
+    'Screen': innerWidth + ' × ' + innerHeight + ', scale ' + devicePixelRatio,
+    'Has': [['modules', 'noModule' in document.createElement('script')], ['inert', 'inert' in document.body], [':modal', can(':modal')], [':open', can(':open')], ['showPicker', 'showPicker' in document.createElement('select')], ['checkVisibility', 'checkVisibility' in document.body]]
+      .map(function (x) { return x[0] + ' ' + (x[1] ? 'yes' : 'NO'); }).join(' · ')
+  };
+  for (var k in info) { var dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = info[k]; document.getElementById('info').appendChild(dt); document.getElementById('info').appendChild(dd); }
+</script>
+<script type="module">
+import { createFocusRoot } from '../src/index.ts';
+import { keyboard } from '../src/keyboard.ts';
+
+const said = document.querySelector('#said'), main = document.querySelector('main');
+const name = (el) => el?.labels?.[0]?.textContent || el?.textContent || 'nothing';
+const root = createFocusRoot(main);
+let start = 0, field = null;
+addEventListener('keydown', () => { start = performance.now(); }, true);
+root.on('focus-change', ({ to, dir }) => {
+  said.textContent = dir ? `${dir} → ${name(to)}, in ${(performance.now() - start).toFixed(1)} ms` : `On ${name(to)}. Press the arrows.`;
+});
+keyboard(root, {
+  onUse(next) {
+    field?.classList.remove('using');
+    next?.classList.add('using');
+    said.textContent = next ? `Using ${name(next)}. Press "back" and look at the name of that key below.` : `Finished with ${name(field)}. Arrows navigate.`;
+    field = next;
+  },
+});
+root.focus(main.querySelector('button'));
+</script>
+</body></html>

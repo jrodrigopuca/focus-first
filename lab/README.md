@@ -63,12 +63,15 @@ open lab/viewer.html
 | `touch` | A card that covers 2 px of another one's bottom edge also answered to "left" and hid its real neighbor | An overlapping card counts only on the side where it overlaps least |
 | `inside` | In a card with buttons, even "up" entered a button at the bottom, and there was no way back to the card | Inner elements have a side, and leaving goes back to the card |
 | `firstRow` | A tall card stretched the row, and focus jumped over other cards | Whatever lies entirely beyond another box is not in the row |
+| `behind` | A text field that covered 2 px of the next button counted as in the same row, so focus skipped it for the button, which was better aligned | A box that partly covers another one, but lies mostly beyond it, is not in the same row |
 | `small` | When the focus point falls in the middle of a gap, the same card always lost the tie | In a tie the smaller one wins, because it has fewer ways in |
 | `exit` | Inside a zone, left and right went to a card aside although there was one straight ahead just outside | With nothing straight ahead in its zone, left and right leave it for something nearer straight ahead. Not up or down, because of incomplete last rows |
 | `end` | From the last card of a row, "right" went up to the row above, and a person who insisted went round in circles | With nothing straight ahead, left and right do nothing. The exception is a card that none of its own neighbors would choose |
 | `lonely` | A small card below a wide one: each neighbor prefers another card, so nobody chooses it | If nobody on the screen chooses a card that is straight ahead, it takes the place of the winner, as long as the winner has another way in. Only with up to 100 candidates |
 
 `touch` and `inside` give nearly all the improvement in steps. In screens without overlaps or inner buttons, steps stay practically the same and jumps disappear. `end` costs about 1 % more steps.
+
+`behind` was found later, by a test that failed on Linux because its fields are wider there. With 300 new screens of each family, and 900 of `overlap` and `nested`, nothing changes where boxes do not overlap. In `overlap`, steps grow 1.4 %. In 900 screens of rows whose fields spill over the next one, unreachable elements go from 3 to 0, obvious arrows from 97.9 % to 99.0 %, and steps grow 2.7 %.
 
 ### The Llama case
 
