@@ -1,6 +1,6 @@
 {
   "name": "focus-first",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Spatial navigation engine for the web: move focus with arrow keys. TV first, framework-agnostic.",
   "keywords": [
     "spatial-navigation",

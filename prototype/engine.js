@@ -30,7 +30,8 @@
       : Math.min(bottom(a), bottom(b)) - Math.max(a.y, b.y);
   }
 
-  const contains = (a, b) => b.x >= a.x && b.y >= a.y && right(b) <= right(a) && bottom(b) <= bottom(a);
+  /** Browsers round boxes to fractions of a pixel, so what is inside may stick out a little. */
+  const contains = (a, b) => b.x >= a.x - 0.5 && b.y >= a.y - 0.5 && right(b) <= right(a) + 0.5 && bottom(b) <= bottom(a) + 0.5;
   const overlaps = (a, b) =>
     Math.min(right(a), right(b)) > Math.max(a.x, b.x) && Math.min(bottom(a), bottom(b)) > Math.max(a.y, b.y);
 

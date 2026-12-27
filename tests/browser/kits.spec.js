@@ -24,6 +24,18 @@ for (const kit of ['matekit', 'radix']) {
       await focus(page, 'chip-3'); expect(await press(page, 'ArrowRight')).toBe('chip-3');
       expect(await press(page, 'ArrowLeft', 'ArrowLeft')).toBe('chip-1'); expect(['Home', 'Movies', 'Settings']).toContain(await press(page, 'ArrowLeft'));
     });
+    test('groups work with any size of text', async ({ page }) => {
+      // Every system has other fonts, and sizes with fractions of a pixel. One of them once made an arrow skip a member.
+      const paths = await page.evaluate(() => {
+        const style = document.head.appendChild(document.createElement('style')), at = () => document.activeElement.closest('[data-n]').dataset.n, out = new Set();
+        for (let size = 10; size < 22; size += 0.25) {
+          style.textContent = `button { font-size: ${size}px !important }`; const path = [];
+          document.querySelector('[data-n="chip-3"]').focus(); for (const dir of ['left', 'left', 'right', 'up']) { root.move(dir); path.push(at()); } out.add(path.join(' ').replace(/tab-.$/, 'tab'));
+        }
+        return [...out];
+      });
+      expect(paths).toEqual(['chip-2 chip-1 chip-2 tab']);
+    });
     test('an open menu keeps its arrows', async ({ page }) => {
       await focus(page, 'menu'); await page.keyboard.press('Enter'); await becomes(page, 'copy');
       await page.keyboard.press('ArrowDown'); await becomes(page, 'paste'); await page.keyboard.press('Escape'); await becomes(page, 'menu');

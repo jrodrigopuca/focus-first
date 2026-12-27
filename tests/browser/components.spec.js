@@ -50,6 +50,15 @@ test.describe('components that handle arrows', () => {
     expect(await press(page, 'ArrowRight')).toBe('next');
     expect(await page.evaluate(() => { const it = document.querySelector('#it'); root.item(it); root.move('left'); const at = root.active.id; root.dispose(); return [at, it.getAttribute('tabindex')]; })).toEqual(['it', '-1']);
   });
+  test('a group that hands focus back to its members can be left', async ({ page }) => {
+    expect(await page.evaluate(() => {
+      const e = build({ above: [120, 0, 260, 60], group: [120, 100, 260, 60], one: [120, 100, 60, 60], two: [220, 100, 60, 60], three: [320, 100, 60, 60] });
+      e.group.append(e.one, e.two, e.three); e.one.style.cssText += ';left:0;top:0'; e.two.style.cssText += ';left:100px;top:0'; e.three.style.cssText += ';left:200px;top:0'; e.group.style.padding = '0'; e.group.style.border = '0';
+      const root = createFocusRoot(area), out = []; e.group.onfocus = () => e.one.focus();
+      for (const id of ['two', 'three', 'one']) { e[id].focus(); root.move('up'); out.push(root.active.id); }
+      e.above.remove(); e.two.focus(); out.push(root.move('up'), root.active.id); return out;
+    })).toEqual(['above', 'above', 'above', false, 'two']);
+  });
   test('what is behind an aria-hidden is skipped, until it is shown', async ({ page }) => {
     await open(page, '<button id="it">x</button>');
     expect(await page.evaluate(() => { const it = document.querySelector('#it'), prev = document.querySelector('#prev'), out = []; for (const value of ['true', 'false']) { it.parentElement.setAttribute('aria-hidden', value); prev.focus(); root.move('right'); out.push(root.active.id); } return out; })).toEqual(['next', 'it']);

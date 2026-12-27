@@ -18,6 +18,8 @@ export function createFocusRoot(container: HTMLElement, { score }: FocusRootOpti
   const items = new WeakMap<HTMLElement, Item>();
   /** Those the app asked for. They take part even with `tabindex="-1"`, which groups with a single `Tab` stop use. */
   const declared = new WeakSet<HTMLElement>();
+  /** Containers that hand focus back to something inside, as some groups with a single `Tab` stop do. */
+  const redirecting = new WeakSet<HTMLElement>();
   /** Focus point, relative to its element. */
   let point: { el: HTMLElement; dx: number; dy: number } | null = null;
   /** Used when the focused element disappears. */
@@ -129,7 +131,8 @@ export function createFocusRoot(container: HTMLElement, { score }: FocusRootOpti
   function find(dir: Direction, origin: State, onEdge: (zone: ZoneState) => boolean = () => true): Target | null {
     let from: ZoneState | null = null;
     const modal = modalAround(origin.el);
-    const within = (c: Entry): boolean => !modal || isWithin(c.el, modal);
+    const within = (c: Entry): boolean => (!modal || isWithin(c.el, modal))
+      && !(redirecting.has(c.el) && origin.el && isWithin(origin.el, c.el)); // there is no leaving through it
     for (let zone = origin.zone; zone; from = zone, zone = parentZone(zone)) {
       const inside = from;
       const list = measure(entries(zone).filter((c) => c.el !== origin.el && (!c.zone || c.zone !== inside) && within(c)));
@@ -196,7 +199,10 @@ export function createFocusRoot(container: HTMLElement, { score }: FocusRootOpti
 
   function move(dir: Direction): boolean {
     const origin = getOrigin();
-    if (!origin) return focusFirst();
+    return origin ? moveFrom(origin, dir) : focusFirst();
+  }
+
+  function moveFrom(origin: State, dir: Direction): boolean {
     const target = find(dir, origin, (zone) => emit('navnotarget', { zone, dir }));
     if (!target) {
       syncTabStops([origin.zone]);
@@ -210,7 +216,15 @@ export function createFocusRoot(container: HTMLElement, { score }: FocusRootOpti
     moving = { from: origin.el, dir };
     try {
       target.el.focus({ preventScroll: true });
-      if (deepActive(doc) !== target.el) return false;
+      const at = deepActive(doc);
+      if (at !== target.el) {
+        const back = origin.el && isWithin(origin.el, target.el) && at && isWithin(at, target.el);
+        if (!origin.el || !back || redirecting.has(target.el)) return false;
+        redirecting.add(target.el);
+        if (moveFrom(origin, dir)) return true;
+        origin.el.focus({ preventScroll: true });
+        return false;
+      }
       // `focusin` does not leave a shadow root when focus moves between two elements inside it.
       if (!last || last.el !== target.el) settle(target.el);
     } finally {

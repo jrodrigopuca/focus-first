@@ -2,10 +2,12 @@
 
 Follows [Semantic Versioning](https://semver.org). Before 1.0, a minor version may change the API.
 
-## Unreleased
+## 0.1.1
 
 - Tested in Firefox and in WebKit, the engine of Safari.
 - Fixed: in Firefox, a native dialog could open with focus on itself, or on the button used last time, instead of the first one.
+- Fixed: inside a focusable container, an arrow could skip an element that stuck out by a fraction of a pixel.
+- Fixed: from the middle of a group that hands focus back to its members, as those of Radix do, an arrow could move sideways instead of leaving.
 
 ## 0.1.0
 

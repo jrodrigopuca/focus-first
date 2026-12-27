@@ -33,8 +33,9 @@ export function sideOverlap(a: Rect, b: Rect, dir: Direction): number {
 /** `b` is straight ahead of `a`: moving `a` along `dir` would hit it. 1 px absorbs rounding. */
 export const isAhead = (a: Rect, b: Rect, dir: Direction): boolean => gap(a, b, dir) >= 0 && sideOverlap(a, b, dir) > 1;
 
+/** Browsers round boxes to fractions of a pixel, so what is inside may stick out a little. */
 export const contains = (a: Rect, b: Rect): boolean =>
-  b.x >= a.x && b.y >= a.y && right(b) <= right(a) && bottom(b) <= bottom(a);
+  b.x >= a.x - 0.5 && b.y >= a.y - 0.5 && right(b) <= right(a) + 0.5 && bottom(b) <= bottom(a) + 0.5;
 
 export const overlaps = (a: Rect, b: Rect): boolean =>
   Math.min(right(a), right(b)) > Math.max(a.x, b.x) && Math.min(bottom(a), bottom(b)) > Math.max(a.y, b.y);
