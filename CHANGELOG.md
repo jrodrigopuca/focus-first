@@ -2,6 +2,11 @@
 
 Follows [Semantic Versioning](https://semver.org). Before 1.0, a minor version may change the API.
 
+## Unreleased
+
+- Tested in Firefox and in WebKit, the engine of Safari.
+- Fixed: in Firefox, a native dialog could open with focus on itself, or on the button used last time, instead of the first one.
+
 ## 0.1.0
 
 First version, experimental.

@@ -45,7 +45,8 @@ test.describe('accessibility', () => {
     expect(before).toContain('button "New 1"');
   });
 
-  test('after every arrow, the focused node of the accessibility tree is the one we moved to', async ({ page }) => {
+  test('after every arrow, the focused node of the accessibility tree is the one we moved to', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Only Chromium lets us read its accessibility tree');
     await open(page);
     await start(page);
     const cdp = await page.context().newCDPSession(page);
@@ -62,7 +63,8 @@ test.describe('accessibility', () => {
     expect([...visited]).toEqual(expect.arrayContaining(['New 1', 'More', 'Name', 'For kids', 'Stop']));
   });
 
-  test('Tab is never trapped, even where the arrows are blocked', async ({ page }) => {
+  test('Tab is never trapped, even where the arrows are blocked', async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', 'In Safari on a Mac, Tab only reaches buttons if the user turns it on');
     await page.evaluate(() => {
       for (const [id, where] of [['before', 'beforebegin'], ['after', 'afterend']]) area.insertAdjacentHTML(where, `<button id="${id}">${id}</button>`);
       const { e, root } = rows({ block: ['up', 'down', 'left', 'right'] }); keyboard(root); e.a2.focus();
@@ -79,6 +81,15 @@ test.describe('accessibility', () => {
       out.push(root.item(e.a1).neighbor('right').element.id, below.count); root.move('right'); out.push(root.active.id, e.b2.tabIndex); root.move('left'); root.move('down'); out.push(root.active.id);
       a2.inert = b1.inert = false; root.move('left'); out.push(root.active.id, stops()); return out;
     })).toEqual(['a3', 2, 'a3', 0, 'b2', 'b1', 'a1 b1']);
+  });
+
+  test('a dialog opens on its first element, also the second time', async ({ page }) => {
+    expect(await page.evaluate(() => {
+      const { opener } = build({ opener: [0, 0, 100, 60] }), d = document.createElement('dialog'); d.innerHTML = '<button id="no">no</button> <button id="yes" tabindex="0">yes</button>'; area.append(d);
+      const root = createFocusRoot(area), out = []; opener.focus();
+      for (let i = 0; i < 2; i++) { d.showModal(); out.push(root.active.id); root.move('right'); out.push(root.active.id); d.close(); out.push(root.active.id, [...d.children].map((b) => b.getAttribute('tabindex')).join()); }
+      return out;
+    })).toEqual(['no', 'yes', 'opener', ',0', 'no', 'yes', 'opener', ',0']);
   });
 
   test('with a modal dialog open, arrows stay in it and ignore what is behind', async ({ page }) => {

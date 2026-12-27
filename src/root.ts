@@ -1,5 +1,5 @@
 import { bottom, center, clamp, draftDistance, gap, isVertical, overlaps, right, sideOverlap } from './geometry.js';
-import { deepActive, isFocusableElement, isInert, isVisible, isWithin, modalAround, parentOf, walk } from './dom.js';
+import { closedDialogAround, deepActive, isFocusableElement, isInert, isVisible, isWithin, modalAround, parentOf, walk } from './dom.js';
 import { ItemBox, ZoneBox } from './box.js';
 import type { Host } from './box.js';
 import { internals } from './internals.js';
@@ -238,6 +238,8 @@ export function createFocusRoot(container: HTMLElement, { score }: FocusRootOpti
     requestAnimationFrame(() => {
       if (last === current && el.isConnected) current.box = el.getBoundingClientRect();
     });
+    const closed = from && closedDialogAround(from);
+    if (closed) restore((other) => isWithin(other, closed));
     syncTabStops(chain.slice(0, 1), el);
     emit('focus-change', { from: from || null, to: el, dir: moving ? moving.dir : null });
   }
@@ -263,6 +265,16 @@ export function createFocusRoot(container: HTMLElement, { score }: FocusRootOpti
       if (!managed.has(el)) managed.set(el, attribute);
       if (attribute !== String(value)) el.tabIndex = value;
     }
+  }
+
+  /** Firefox opens a dialog on its first element that `Tab` reaches, so a closed one is left as it was. */
+  function restore(which: (el: HTMLElement) => boolean): void {
+    managed.forEach((value, el) => {
+      if (!which(el)) return;
+      if (value === null) el.removeAttribute('tabindex');
+      else el.setAttribute('tabindex', value);
+      managed.delete(el);
+    });
   }
 
   const onFocusIn = (event: Event): void => {
@@ -324,11 +336,7 @@ export function createFocusRoot(container: HTMLElement, { score }: FocusRootOpti
     },
     dispose() {
       container.removeEventListener('focusin', onFocusIn);
-      managed.forEach((value, el) => {
-        if (value === null) el.removeAttribute('tabindex');
-        else el.setAttribute('tabindex', value);
-      });
-      managed.clear();
+      restore(() => true);
       zones.clear();
       listeners.clear();
       host.listening.forEach((_, off) => off());

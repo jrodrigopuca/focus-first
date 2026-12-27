@@ -2,6 +2,8 @@ import { expect, test } from './fixture.js';
 
 const at = (page) => page.evaluate(() => root.active?.id);
 const press = async (page, ...keys) => { for (const key of keys) await page.keyboard.press(key); return at(page); };
+/** Safari selects the whole text when a field gets focus. */
+const caretToStart = (page) => page.evaluate(() => document.querySelector('#it').setSelectionRange(0, 0));
 const used = (page) => page.evaluate(() => window.uses.splice(0).join(' '));
 /** `html` on the left and a button on the right, with ids "it" and "next". */
 const open = (page, html, options = {}) => page.evaluate(([html, options]) => {
@@ -62,14 +64,14 @@ test.describe('a card is never treated as a field', () => {
 
 test.describe('using a field', () => {
   test('text: Enter starts, arrows move the caret, Enter sends and finishes', async ({ page }) => {
-    await open(page, FIELDS.search); await press(page, 'ArrowRight', 'Enter');
+    await open(page, FIELDS.search); await press(page, 'ArrowRight'); await caretToStart(page); await press(page, 'Enter');
     expect(await page.evaluate(() => sent)).toBe(0);
     await press(page, 'ArrowRight', 'ArrowRight', 'x'); expect(await page.inputValue('#it')).toBe('abxc');
     expect(await press(page, 'Enter')).toBe('it'); expect(await page.evaluate(() => sent)).toBe(1);
     expect(await press(page, 'ArrowRight')).toBe('next'); expect(await used(page)).toBe('it end');
   });
   test('text: writing starts it without Enter, and Escape finishes without clearing it', async ({ page }) => {
-    await open(page, FIELDS.search); await press(page, 'ArrowRight', 'x');
+    await open(page, FIELDS.search); await press(page, 'ArrowRight'); await caretToStart(page); await press(page, 'x');
     expect(await press(page, 'ArrowLeft')).toBe('it'); await press(page, 'Escape');
     expect(await page.inputValue('#it')).toBe('xabc'); expect(await press(page, 'ArrowLeft')).toBe('prev'); expect(await used(page)).toBe('it end');
   });

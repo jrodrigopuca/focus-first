@@ -9,7 +9,7 @@ Performance targets are in the [engine budgets](engine.md#budgets).
 - **Real focus** with roving tabindex: only one element per zone is reachable with `Tab` ([ADR-0002](adr/0002-real-focus.md)).
 - **Screen readers:** in browse mode, readers such as NVDA and JAWS keep the arrow keys for themselves and the page never receives them. Correct roles make them switch modes. This must be tested, not assumed.
 - **Roles belong to the app.** The engine does not add ARIA roles. The guides will point to the [ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/).
-- **What cannot be used is skipped:** hidden, disabled and `inert` elements, and what is under `aria-hidden="true"`, which is how dialogs that are not native hide the rest. While a native modal dialog is open, arrows stay inside it. This needs `:modal`, available since Chrome 105; before that, `inert` can be set on the rest of the page.
+- **What cannot be used is skipped:** hidden, disabled and `inert` elements, and what is under `aria-hidden="true"`, which is how dialogs that are not native hide the rest. The inside of a closed `<dialog>` is left untouched, because Firefox opens it on the first element that `Tab` reaches. While a native modal dialog is open, arrows stay inside it. This needs `:modal`, available since Chrome 105; before that, `inert` can be set on the rest of the page.
 - **Which elements arrows reach:** links, buttons, form fields, `<summary>` and anything with `tabindex="0"`. Others that `Tab` reaches, such as an `<iframe>`, `<audio controls>` or an editable area, need `tabindex="0"` to be reached with arrows.
 - **An element that no arrow reaches is not reached with `Tab` either,** unless it is the stop of its zone. Check screens with `warnUnreachable()`.
 
@@ -36,7 +36,9 @@ Performance targets are in the [engine budgets](engine.md#budgets).
 | Performance | Playwright | Number of boxes read per key press. Time is measured by hand, because it varies too much in CI |
 | Size | `npm run size` | Size budget |
 
-`npm run check` runs everything.
+`npm run check` runs everything. Browser tests run in Chrome, Firefox and WebKit, the engine of Safari. The first time, `npx playwright install firefox webkit` downloads the last two.
+
+Two things belong to Safari and not to the engine: it selects the whole text when a field gets focus, and on a Mac `Tab` skips buttons and links unless the user turns that on.
 
 `root.move()` makes tests deterministic, because they do not depend on a keyboard.
 

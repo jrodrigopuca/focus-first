@@ -22,13 +22,21 @@ function childrenOf(el: Element): ArrayLike<Element> {
 /** The browser refuses to focus what is `inert`. Dialogs that are not native put `aria-hidden` on everything behind them. */
 const isOutOfUse = (el: HTMLElement): boolean => el.inert || el.getAttribute('aria-hidden') === 'true';
 
-/** Visits every element below `el`, in order, except those out of use. Returning false skips what is inside. */
+const isClosedDialog = (el: Element): boolean => el.localName === 'dialog' && !el.hasAttribute('open');
+
+/** Visits every element below `el`, in order, except those out of use or in a closed dialog. Returning false skips what is inside. */
 export function walk(el: Element, visit: (el: HTMLElement) => boolean): void {
   const children = childrenOf(el);
   for (let i = 0; i < children.length; i++) {
     const child = children[i] as HTMLElement;
-    if (!isOutOfUse(child) && visit(child)) walk(child, visit);
+    if (!isOutOfUse(child) && !isClosedDialog(child) && visit(child)) walk(child, visit);
   }
+}
+
+/** The closed dialog around `el`. */
+export function closedDialogAround(el: Element): Element | null {
+  for (let n: Element | null = el; n; n = parentOf(n)) if (isClosedDialog(n)) return n;
+  return null;
 }
 
 export function deepActive(doc: Document): HTMLElement | null {

@@ -8,7 +8,7 @@ Move focus with arrow keys: you are on an element, you press a direction, and fo
 - **Fast:** each key press measures only the elements involved, not the whole page.
 - **Accessible:** moves real DOM focus.
 
-**Status: experimental.** The engine works and is tested in Chrome, but not yet on a TV. The API may still change: see the [changelog](CHANGELOG.md).
+**Status: experimental.** The engine works and is tested in Chrome, Firefox and WebKit (the engine of Safari), but not yet on a TV. The API may still change: see the [changelog](CHANGELOG.md).
 
 ```bash
 npm install focus-first
