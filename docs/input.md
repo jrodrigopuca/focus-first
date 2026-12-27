@@ -9,7 +9,7 @@ The engine does not listen to any device; it only offers `move(direction)`. An *
 | Key | Effect |
 |---|---|
 | `ArrowUp`, `ArrowDown`, `ArrowLeft`, `ArrowRight` | `move()` |
-| `Enter` | On a field, starts or finishes using it. Elsewhere, left alone |
+| `Enter` | On a field, starts or finishes using it. Changes checkboxes and radio buttons. Elsewhere, left alone |
 | `Escape` | Finishes using a field. Elsewhere, left alone |
 | `Tab` | Left alone |
 
@@ -30,7 +30,7 @@ Arrows navigate over text fields, lists, sliders and the rest without changing t
 | Several lines | The same | `Escape` |
 | Slider | `Enter` or a click | `Enter` or `Escape` |
 | List | `Enter`, which opens it, or a click | Choosing, `Enter` or `Escape` |
-| Radio button | `Enter` chooses it | – |
+| Checkbox, radio button | `Enter` changes it at once, instead of sending the form. The space bar still works | – |
 
 This depends only on the focused element. A card with a field inside navigates normally until focus is in the field ([ADR-0011](adr/0011-cards-contain-elements.md)).
 

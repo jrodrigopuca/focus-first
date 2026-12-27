@@ -35,7 +35,7 @@ test.describe('arrows navigate over every field without changing it', () => {
 
 test.describe('a card is never treated as a field', () => {
   const CARDS = {
-    button: '<button id="it">Crab</button>', link: '<a id="it" href="#x">Crab</a>', container: '<div id="it" tabindex="0">Crab</div>', checkbox: '<input id="it" type="checkbox">',
+    button: '<button id="it">Crab</button>', link: '<a id="it" href="#x">Crab</a>', container: '<div id="it" tabindex="0">Crab</div>',
     'with a field inside': '<div id="it" tabindex="0">Crab <input tabindex="-1"></div>', 'inside an editable area': '<div contenteditable="true"><button id="it" contenteditable="false">Crab</button></div>',
   };
   for (const [name, html] of Object.entries(CARDS)) {
@@ -103,6 +103,21 @@ test.describe('using a field', () => {
   test('radio: Enter chooses it', async ({ page }) => {
     await open(page, FIELDS.radio); await press(page, 'ArrowRight', 'Enter'); expect(await page.isChecked('#it')).toBe(true);
     expect(await press(page, 'ArrowRight')).toBe('next');
+  });
+  test('checkbox: arrows pass over it, and Enter checks and unchecks it without sending the form', async ({ page }) => {
+    await open(page, '<input id="it" type="checkbox">'); await page.evaluate(() => { window.changes = 0; document.querySelector('#it').addEventListener('change', () => { changes++; }); });
+    expect(await press(page, 'ArrowRight', 'ArrowRight', 'ArrowLeft')).toBe('it'); expect(await page.isChecked('#it')).toBe(false);
+    await press(page, 'Enter'); expect(await page.isChecked('#it')).toBe(true);
+    await press(page, 'Enter'); expect(await page.isChecked('#it')).toBe(false);
+    await press(page, 'Space'); expect(await page.isChecked('#it')).toBe(true);
+    for (let i = 0; i < 4; i++) await page.keyboard.down('Enter'); await page.keyboard.up('Enter'); // held: only once
+    expect(await page.isChecked('#it')).toBe(false); expect(await page.evaluate(() => [changes, sent])).toEqual([4, 0]);
+    expect(await press(page, 'ArrowRight')).toBe('next'); expect(await used(page)).toBe('');
+  });
+  test('checkbox: the app can keep Enter for itself, and those outside the root are left alone', async ({ page }) => {
+    await open(page, '<input id="it" type="checkbox">'); await page.evaluate(() => { document.querySelector('#it').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); }); area.insertAdjacentHTML('afterend', '<input id="out" type="checkbox">'); });
+    await press(page, 'ArrowRight', 'Enter'); expect(await page.isChecked('#it')).toBe(false);
+    await page.evaluate(() => document.querySelector('#out').focus()); await page.keyboard.press('Enter'); expect(await page.isChecked('#out')).toBe(false);
   });
   test('holding Enter does not start and finish at once', async ({ page }) => {
     await open(page, FIELDS.text); await press(page, 'ArrowRight');

@@ -36,6 +36,7 @@ Details in the [prototype results](../prototype/README.md).
 | P-22 | Who decides the zones? | The developer, one for each group that one sees, with the help of `suggestZones()` ([ADR-0010](adr/0010-boxes.md)) |
 | P-16 | Does a screen reader announce focus properly? | Yes with VoiceOver, which reads each card of the demo. NVDA is pending |
 | P-23 | How does someone with only arrow keys leave a field? | Arrows navigate over fields, and `Enter` starts using them ([ADR-0012](adr/0012-enter-uses-fields.md)) |
+| P-25 | How does someone with only arrows and `Enter` check a checkbox? | `Enter` checks and unchecks it, instead of sending the form. An app can keep `Enter` with `preventDefault()` |
 | P-24 | Can a card be a field? | No. A card contains elements, and a field is one of them ([ADR-0011](adr/0011-cards-contain-elements.md)) |
 | P-20 | From the last card of a row, what does "right" do? | Nothing: it is the end of the row (D10) |
 | P-11 | Are the performance budgets met? | With zones, yes. With 500 elements in one zone, narrowly missed. Untested on slow devices |
@@ -46,7 +47,6 @@ Details in the [prototype results](../prototype/README.md).
 |---|---|---|
 | P-13 | Does the focus point always feel natural? | By hand, in `prototype/index.html`. The first session found an element that was hard to reach, now fixed |
 | P-14 | Do we need a simple way to set a target by hand, like `nav-up` or Android's `nextFocusUp`? | No case needed it so far. Decide with real layouts |
-| P-25 | How does someone with only arrows and `Enter` check a checkbox? Browsers use the space bar, and `Enter` sends the form | Decide before publishing. `Enter` could check it, as it already chooses radio buttons |
 | P-26 | Does the rule for fields work with the on-screen keyboard of a TV? | On a real TV |
 
 ## Deferred

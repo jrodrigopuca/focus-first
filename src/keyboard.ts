@@ -24,13 +24,15 @@ const SEVERAL_LINES = 'textarea,[contenteditable]:not([contenteditable="false"])
 const FIELD = `${inputsExcept(...PLAIN)},select,${SEVERAL_LINES}`;
 /** Those where one writes. */
 const TEXT = `${inputsExcept(...PLAIN, 'color', 'radio', 'range')},${SEVERAL_LINES}`;
-const RADIO = '[type="radio"]';
+const RADIO = 'input[type="radio"]';
+/** Enter changes these at once: there is nothing to start or finish. */
+const TOGGLE = `input[type="checkbox"],${RADIO}`;
 /** Those that open something to choose from. */
 const PICKER = ['select', ...['color', 'date', 'datetime-local', 'month', 'time', 'week'].map((type) => `input[type="${type}"]`)].join();
 
 /**
  * Moves focus with the arrow keys, also over fields. Enter starts using a field, and then the arrows are for it until
- * Enter or Escape. Returns a function that stops it.
+ * Enter or Escape. It also checks checkboxes and radio buttons. Returns a function that stops it.
  */
 export function keyboard(
   root: FocusRoot,
@@ -64,6 +66,11 @@ export function keyboard(
     const field = el instanceof HTMLElement && el.matches(FIELD) ? el : null;
     const dir = keys[e.key];
 
+    if (e.key === 'Enter' && el instanceof HTMLElement && el === root.active && el.matches(TOGGLE)) {
+      e.preventDefault(); // instead of sending the form
+      if (!e.repeat) el.click();
+      return;
+    }
     if (field) {
       if (field !== root.active || isOpen(field)) return;
       if (field === using && listOpened) use(null); // closed without choosing anything new
@@ -86,7 +93,6 @@ export function keyboard(
   };
 
   function start(field: HTMLElement): void {
-    if (field.matches(RADIO)) return field.click();
     use(field);
     if (field.matches(PICKER)) {
       try { (field as HTMLInputElement).showPicker(); } catch { /* before Chrome 99 */ }
