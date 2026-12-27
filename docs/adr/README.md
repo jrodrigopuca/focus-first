@@ -18,5 +18,6 @@ An ADR (Architecture Decision Record) captures a decision that is expensive to r
 | [0010](0010-boxes.md) | Items and zones are both boxes, and zones are declared | accepted |
 | [0011](0011-cards-contain-elements.md) | A card contains elements, and is never a field | accepted |
 | [0012](0012-enter-uses-fields.md) | Arrows navigate over fields, and Enter starts using them | accepted |
+| [0013](0013-agnostic-library.md) | focus-first is an agnostic library, and components do not depend on it | accepted |
 
 **Statuses:** `proposed` or `deferred` → `accepted` → `superseded by ADR-n`. An accepted decision is not rewritten: if it changes, a new one supersedes it.

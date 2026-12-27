@@ -39,6 +39,8 @@ export interface Internals {
   landing(target: Target, dir: Direction): Point;
   zoneOf(el: Element | null): ZoneState | null;
   active(): HTMLElement | null;
+  /** Someone called `root.item()` with it. */
+  isDeclared(el: HTMLElement): boolean;
   /** While `run` lasts, each box is measured once and the memory of zones is ignored. */
   withSnapshot<T>(run: () => T): T;
 }

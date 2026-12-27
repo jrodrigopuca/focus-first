@@ -96,7 +96,10 @@ export interface FocusRootOptions {
 
 export interface FocusRoot {
   readonly active: HTMLElement | null;
-  /** Always the same object for the same element. */
+  /**
+   * Always the same object for the same element. It also makes the element reachable with `tabindex="-1"`, as in tabs
+   * and other groups with a single `Tab` stop, and then `keyboard()` handles its arrows before the component does.
+   */
   item(element: HTMLElement): Item;
   zone(element: HTMLElement, options?: ZoneOptions): Zone;
   focus(element: HTMLElement): boolean;

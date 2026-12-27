@@ -9,7 +9,7 @@ Performance targets are in the [engine budgets](engine.md#budgets).
 - **Real focus** with roving tabindex: only one element per zone is reachable with `Tab` ([ADR-0002](adr/0002-real-focus.md)).
 - **Screen readers:** in browse mode, readers such as NVDA and JAWS keep the arrow keys for themselves and the page never receives them. Correct roles make them switch modes. This must be tested, not assumed.
 - **Roles belong to the app.** The engine does not add ARIA roles. The guides will point to the [ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/).
-- **What cannot be used is skipped:** hidden, disabled and `inert` elements. While a native modal dialog is open, arrows stay inside it. This needs `:modal`, available since Chrome 105; before that, `inert` can be set on the rest of the page.
+- **What cannot be used is skipped:** hidden, disabled and `inert` elements, and what is under `aria-hidden="true"`, which is how dialogs that are not native hide the rest. While a native modal dialog is open, arrows stay inside it. This needs `:modal`, available since Chrome 105; before that, `inert` can be set on the rest of the page.
 - **Which elements arrows reach:** links, buttons, form fields, `<summary>` and anything with `tabindex="0"`. Others that `Tab` reaches, such as an `<iframe>`, `<audio controls>` or an editable area, need `tabindex="0"` to be reached with arrows.
 - **An element that no arrow reaches is not reached with `Tab` either,** unless it is the stop of its zone. Check screens with `warnUnreachable()`.
 
@@ -31,6 +31,7 @@ Performance targets are in the [engine budgets](engine.md#budgets).
 | Geometry | Playwright | Fixed boxes with an agreed target, including returning to the origin |
 | Real focus | Playwright | Keyboard journeys, scrolling, removed elements and Shadow DOM |
 | Fields and cards | Playwright | Arrows cross every kind of field without changing it, and cards never behave like a field |
+| Component libraries | Playwright | Screens made with matekit and Radix: every element is reached, passing over them opens nothing, and menus, lists and dialogs keep working |
 | Accessibility | Playwright and axe-core | [See above](#what-is-checked-automatically) |
 | Performance | Playwright | Number of boxes read per key press. Time is measured by hand, because it varies too much in CI |
 | Size | `npm run size` | Size budget |

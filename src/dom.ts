@@ -19,12 +19,15 @@ function childrenOf(el: Element): ArrayLike<Element> {
   return el.children;
 }
 
-/** Visits every element below `el`, in order, except inert ones. Returning false skips what is inside. */
+/** The browser refuses to focus what is `inert`. Dialogs that are not native put `aria-hidden` on everything behind them. */
+const isOutOfUse = (el: HTMLElement): boolean => el.inert || el.getAttribute('aria-hidden') === 'true';
+
+/** Visits every element below `el`, in order, except those out of use. Returning false skips what is inside. */
 export function walk(el: Element, visit: (el: HTMLElement) => boolean): void {
   const children = childrenOf(el);
   for (let i = 0; i < children.length; i++) {
     const child = children[i] as HTMLElement;
-    if (!child.inert && visit(child)) walk(child, visit);
+    if (!isOutOfUse(child) && visit(child)) walk(child, visit);
   }
 }
 
@@ -39,9 +42,9 @@ export function isWithin(el: Element, ancestor: Element): boolean {
   return false;
 }
 
-/** The browser refuses to focus it, because of the `inert` attribute on it or around it. */
+/** It, or something around it, is out of use. */
 export function isInert(el: Element): boolean {
-  for (let n: Element | null = el; n; n = parentOf(n)) if ((n as HTMLElement).inert) return true;
+  for (let n: Element | null = el; n; n = parentOf(n)) if (isOutOfUse(n as HTMLElement)) return true;
   return false;
 }
 

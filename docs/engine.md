@@ -101,6 +101,8 @@ menu.on('focus', () => menuEl.classList.add('open'));
 menu.on('blur', () => menuEl.classList.remove('open'));
 ```
 
+**`root.item()` also declares the element:** arrows reach it even with `tabindex="-1"`, as in tabs and other groups with a single `Tab` stop. See [component libraries](input.md#with-component-libraries).
+
 **What can be observed is focus, not position.** Browsers do not report when an element moves, so an observed position would need constant work and could be stale ([ADR-0009](adr/0009-live-measurement.md)). `rect`, `neighbor()` and `distanceTo()` measure when they are called instead. When using them on many elements, read everything first and change styles afterwards.
 
 ## Which containers should be zones

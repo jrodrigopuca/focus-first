@@ -17,7 +17,7 @@ Rules:
 
 - If `move()` moves focus, the arrow key's native behavior is canceled. Otherwise it goes through.
 - Nothing happens if other code already canceled the event, during text composition (IME) or with modifier keys.
-- A component that handles its own arrows calls `preventDefault()`, and focus does not move. Elements with `role="slider"` are always left alone.
+- A component that handles its own arrows calls `preventDefault()`, and focus does not move. There are [three exceptions](#with-component-libraries).
 - Repetition while a key is held is limited to a configurable rate.
 
 ### Fields
@@ -56,6 +56,28 @@ input:not(.using), textarea:not(.using) { caret-color: transparent; }
 **Not tested on a TV,** where an on-screen keyboard also takes part.
 
 The key map is configurable, so anyone can add keys for their device **without the library knowing about them**.
+
+## With component libraries
+
+Menus, tabs and other components handle some arrows themselves. They go first, except here, where arrows always navigate:
+
+| Where | Why |
+|---|---|
+| Fields, including `role="slider"` | `Enter` starts using them |
+| Closed buttons with `aria-haspopup` or `role="combobox"` | Passing over one should not open it. `Enter` does. Once open, the arrows are for the menu or list |
+| Elements declared with `root.item()` | To enter and leave a group in any direction |
+
+**Declare the members of groups with a single `Tab` stop,** such as tabs, chips or toolbars. All but one have `tabindex="-1"`, so the engine cannot tell them from elements that should not be reached:
+
+```js
+tabList.querySelectorAll('[role="tab"]').forEach((tab) => root.item(tab));
+```
+
+Elements added later have to be declared too. If tabs open as soon as they get focus, passing over them changes the panel. Many libraries can turn that off.
+
+To keep an arrow for yourself in one of the three exceptions, listen on `window` with `{ capture: true }` and call `preventDefault()`.
+
+This is tested with matekit and Radix, in `tests/kits/` ([ADR-0013](adr/0013-agnostic-library.md)).
 
 ## Later
 

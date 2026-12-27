@@ -140,9 +140,9 @@ test.describe('using a field', () => {
     await press(page, 'F2'); expect(await used(page)).toBe('end');
     await page.evaluate(() => stop()); expect(await press(page, 'Enter', 'ArrowRight')).toBe('it'); expect(await used(page)).toBe('');
   });
-  test('fields outside the root, and components that handle their own arrows, are left alone', async ({ page }) => {
-    await open(page, '<div id="it" role="slider" tabindex="0" aria-valuenow="1" aria-label="s">s</div>'); await page.evaluate(() => { area.insertAdjacentHTML('afterend', '<input id="out" type="range" value="50">'); });
-    await page.evaluate(() => document.querySelector('#it').focus()); expect(await press(page, 'ArrowRight')).toBe('it');
+  test('what is outside the root is left alone', async ({ page }) => {
+    await open(page, FIELDS.text); await page.evaluate(() => { area.insertAdjacentHTML('afterend', '<input id="out" type="range" value="50"><button id="menu" aria-haspopup="menu">m</button>'); window.got = 0; document.querySelector('#menu').onkeydown = () => { window.got++; }; });
+    await page.evaluate(() => document.querySelector('#menu').focus()); await page.keyboard.press('ArrowRight'); expect(await page.evaluate(() => window.got)).toBe(1);
     await page.evaluate(() => document.querySelector('#out').focus()); await page.keyboard.press('ArrowRight'); expect(await page.inputValue('#out')).toBe('51');
   });
 });

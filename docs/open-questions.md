@@ -38,6 +38,7 @@ Details in the [prototype results](../prototype/README.md).
 | P-23 | How does someone with only arrow keys leave a field? | Arrows navigate over fields, and `Enter` starts using them ([ADR-0012](adr/0012-enter-uses-fields.md)) |
 | P-25 | How does someone with only arrows and `Enter` check a checkbox? | `Enter` checks and unchecks it, instead of sending the form. An app can keep `Enter` with `preventDefault()` |
 | P-24 | Can a card be a field? | No. A card contains elements, and a field is one of them ([ADR-0011](adr/0011-cards-contain-elements.md)) |
+| P-27 | Is this a library, or a feature of a component library? | An agnostic library ([ADR-0013](adr/0013-agnostic-library.md)) |
 | P-20 | From the last card of a row, what does "right" do? | Nothing: it is the end of the row (D10) |
 | P-11 | Are the performance budgets met? | With zones, yes. With 500 elements in one zone, narrowly missed. Untested on slow devices |
 

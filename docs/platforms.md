@@ -54,5 +54,6 @@ First Chrome version that supports each feature, according to MDN compatibility 
 | `:focus-visible` | 86 |
 | `inset`, `aspect-ratio` | 87 / 88 |
 | `inert` | 102 |
+| `checkVisibility()`, which some component libraries use | 105 |
 
 **Unresolved:** Samsung's table lists Custom Elements as unsupported from 2022 to 2025. It probably refers to the old v0 API, removed in Chrome 80, but the table contradicts itself and must be checked on a device.

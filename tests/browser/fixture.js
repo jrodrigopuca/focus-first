@@ -5,6 +5,8 @@ import { test as base } from '@playwright/test';
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const PAGE = '<!doctype html><meta charset="utf-8"><title>Test</title><style>body{margin:0}#area{position:relative;width:1200px;height:800px}</style><div id="area"></div><script type="module" src="/tests/browser/page.js"></script>';
 
+const TYPES = { '.html': 'text/html', '.css': 'text/css' };
+
 /** Serves the built package from disk, without a server. */
 export const test = base.extend({
   page: async ({ page }, use) => {
@@ -16,7 +18,7 @@ export const test = base.extend({
       // The demo imports the source; here it gets the built package.
       const file = path.join(ROOT, pathname.endsWith('/') ? `${pathname}index.html` : pathname.replace(/^\/src\//, '/dist/').replace(/\.ts$/, '.js'));
       if (!fs.existsSync(file)) return route.fulfill({ status: 404 });
-      return route.fulfill({ contentType: file.endsWith('.html') ? 'text/html' : 'text/javascript', body: fs.readFileSync(file) });
+      return route.fulfill({ contentType: TYPES[path.extname(file)] || 'text/javascript', body: fs.readFileSync(file) });
     });
     await page.goto('http://focus.test/');
     await page.waitForFunction(() => window.ready);

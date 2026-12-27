@@ -16,6 +16,8 @@ export function createFocusRoot(container: HTMLElement, { score }: FocusRootOpti
   /** Elements whose `tabindex` we changed, with the attribute they had. */
   const managed = new Map<HTMLElement, string | null>();
   const items = new WeakMap<HTMLElement, Item>();
+  /** Those the app asked for. They take part even with `tabindex="-1"`, which groups with a single `Tab` stop use. */
+  const declared = new WeakSet<HTMLElement>();
   /** Focus point, relative to its element. */
   let point: { el: HTMLElement; dx: number; dy: number } | null = null;
   /** Used when the focused element disappears. */
@@ -67,7 +69,7 @@ export function createFocusRoot(container: HTMLElement, { score }: FocusRootOpti
     return chain;
   }
 
-  const isFocusable = (el: HTMLElement): boolean => isFocusableElement(el) && (managed.has(el) || el.tabIndex >= 0);
+  const isFocusable = (el: HTMLElement): boolean => isFocusableElement(el) && (managed.has(el) || declared.has(el) || el.tabIndex >= 0);
 
   /** Focusable elements of a zone. A zone inside is a single entry, unless `flat`. */
   function entries(zone: ZoneState, flat = false): Entry[] {
@@ -270,7 +272,7 @@ export function createFocusRoot(container: HTMLElement, { score }: FocusRootOpti
 
   /* ---------- items ---------- */
 
-  function item(el: HTMLElement): Item {
+  function itemOf(el: HTMLElement): Item {
     let box = items.get(el);
     if (!box) items.set(el, (box = new ItemBox(host, el)));
     return box;
@@ -278,7 +280,7 @@ export function createFocusRoot(container: HTMLElement, { score }: FocusRootOpti
 
   function besideItem(el: HTMLElement, dir: Direction): Item | null {
     const target = el.isConnected && isWithin(el, container) ? find(dir, stateOf(el)) : null;
-    return target && item(target.el);
+    return target && itemOf(target.el);
   }
 
   /** The zone takes part in the search as if it were an element of the zone around it. */
@@ -286,7 +288,7 @@ export function createFocusRoot(container: HTMLElement, { score }: FocusRootOpti
     const { element, rect } = zone;
     if (zones.get(element) !== zone || !element.isConnected || (zone.options.block || []).includes(dir)) return null;
     const target = find(dir, { el: element, rect, point: center(rect), zone: parentZone(zone) });
-    return target && (target.through || item(target.el));
+    return target && (target.through || itemOf(target.el));
   }
 
   /* ---------- public ---------- */
@@ -299,7 +301,10 @@ export function createFocusRoot(container: HTMLElement, { score }: FocusRootOpti
       const el = deepActive(doc);
       return el && isWithin(el, container) ? el : null;
     },
-    item,
+    item(el) {
+      declared.add(el);
+      return itemOf(el);
+    },
     zone(element, options = {}) {
       const zone = addZone(element, options);
       syncTabStops([zone, parentZone(zone)]);
@@ -331,6 +336,7 @@ export function createFocusRoot(container: HTMLElement, { score }: FocusRootOpti
   };
   internals.set(root, {
     rootZone, zones: () => [...zones.values()], entries, measure, find, landing, zoneOf,
+    isDeclared: (el) => declared.has(el),
     active: () => { const o = getOrigin(); return o && o.el; },
     withSnapshot(run) {
       snapshot = new Map();

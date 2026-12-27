@@ -45,14 +45,18 @@
     "build": "vite build && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:browser": "npm run build && playwright test",
+    "test:browser": "npm run build && vite build --config vite.kits.config.js && playwright test",
     "size": "node scripts/size.mjs",
     "check": "npm run typecheck && npm test && npm run test:browser && npm run size",
     "prepublishOnly": "npm run check"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@matekit/react": "^0.11.0",
     "@playwright/test": "^1.66.1",
+    "radix-ui": "^1.10.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"

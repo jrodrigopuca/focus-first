@@ -28,7 +28,7 @@ Slowing down the CPU in the browser is an approximation. It does not replace a s
 
 ## Testing with an existing component kit
 
-A component library written before this project will be used at the **end of phase 2, not earlier**. Looking at it while designing the API would shape the engine around it.
+**Done** with matekit, written before this project, and with Radix, written by others. The engine moved through both without changes, and what did not feel right was solved with rules that serve any kit ([ADR-0013](adr/0013-agnostic-library.md)). It was left for the end of phase 2 so that no kit shaped the API.
 
 ## Ideas to play with
 

@@ -1,3 +1,4 @@
+import { internals } from './internals.js';
 import type { FocusRoot, SpatialNavigationDirection } from './types.js';
 
 export interface KeyboardOptions {
@@ -21,18 +22,22 @@ const inputsExcept = (...types: string[]): string => `input${types.map((type) =>
 const PLAIN = ['button', 'checkbox', 'file', 'image', 'reset', 'submit'];
 const SEVERAL_LINES = 'textarea,[contenteditable]:not([contenteditable="false"])';
 /** Fields that do something with the arrow keys. Everything else navigates. */
-const FIELD = `${inputsExcept(...PLAIN)},select,${SEVERAL_LINES}`;
+const FIELD = `${inputsExcept(...PLAIN)},select,[role="slider"],${SEVERAL_LINES}`;
 /** Those where one writes. */
 const TEXT = `${inputsExcept(...PLAIN, 'color', 'radio', 'range')},${SEVERAL_LINES}`;
 const RADIO = 'input[type="radio"]';
 /** Enter changes these at once: there is nothing to start or finish. */
 const TOGGLE = `input[type="checkbox"],${RADIO}`;
+/** Buttons that open a menu or a list. Many do it with an arrow, which here only passes over them. */
+const OPENER = '[aria-haspopup]:not([aria-haspopup="false"]),[role="combobox"]';
 /** Those that open something to choose from. */
 const PICKER = ['select', ...['color', 'date', 'datetime-local', 'month', 'time', 'week'].map((type) => `input[type="${type}"]`)].join();
 
 /**
  * Moves focus with the arrow keys, also over fields. Enter starts using a field, and then the arrows are for it until
  * Enter or Escape. It also checks checkboxes and radio buttons. Returns a function that stops it.
+ *
+ * Components handle their arrows first, except in fields, in buttons that open something and in declared items.
  */
 export function keyboard(
   root: FocusRoot,
@@ -58,9 +63,26 @@ export function keyboard(
     setTimeout(() => { arriving = null; }); // the browser moves focus before this runs
   };
 
-  const onKeyDown = (event: Event): void => {
+  /** Whether its arrows navigate, whatever the component does with them. */
+  const goesFirst = (el: EventTarget | undefined): boolean => {
+    if (!(el instanceof HTMLElement) || el !== root.active) return false;
+    const opener = el.matches(OPENER);
+    if ((opener || el.matches(FIELD)) && el.getAttribute('aria-expanded') === 'true') return false; // its list is open
+    const inside = internals.get(root);
+    if (inside && inside.isDeclared(el)) return true;
+    return el.matches(FIELD) || (opener && !el.closest('[role="menu"],[role="menubar"]')); // there, arrows open submenus
+  };
+
+  /** Before the components see the key. */
+  const onKeyDownFirst = (event: Event): void => {
     const e = event as KeyboardEvent;
     if (e.key === 'Tab') arrive('tab');
+    if (keys[e.key] && goesFirst(e.composedPath()[0]) && handle(e)) e.stopPropagation();
+  };
+
+  /** Returns `true` if the key was an arrow to navigate with, even if there was nowhere to go. */
+  const handle = (event: Event): boolean | void => {
+    const e = event as KeyboardEvent;
     if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
     const el = e.composedPath()[0];
     const field = el instanceof HTMLElement && el.matches(FIELD) ? el : null;
@@ -81,15 +103,16 @@ export function keyboard(
         return;
       }
       if (dir) e.preventDefault(); // so that passing over it changes nothing
-    } else if (el instanceof Element && el.matches('[role="slider"]')) return; // it handles its own keys
+    }
 
     if (!dir) return;
     if (e.repeat && e.timeStamp - previous < repeatInterval) {
       e.preventDefault();
-      return;
+      return true;
     }
     previous = e.timeStamp;
     if (root.move(dir)) e.preventDefault();
+    return true;
   };
 
   function start(field: HTMLElement): void {
@@ -122,13 +145,13 @@ export function keyboard(
     use(!dir && !to.matches(RADIO) && to.matches(arriving === 'pointer' ? FIELD : TEXT) && (arriving || to === using) ? to : null);
   });
 
-  const listeners: Array<[string, (event: Event) => void]> = [
-    ['keydown', onKeyDown], ['pointerdown', () => arrive('pointer')], ['click', onDirectUse], ['input', onDirectUse], ['change', onChange],
+  const listeners: Array<[string, (event: Event) => void, boolean?]> = [
+    ['keydown', onKeyDownFirst, true], ['keydown', handle], ['pointerdown', () => arrive('pointer')], ['click', onDirectUse], ['input', onDirectUse], ['change', onChange],
   ];
-  for (const [type, fn] of listeners) target.addEventListener(type, fn);
+  for (const [type, fn, capture] of listeners) target.addEventListener(type, fn, capture);
   return () => {
     off();
-    for (const [type, fn] of listeners) target.removeEventListener(type, fn);
+    for (const [type, fn, capture] of listeners) target.removeEventListener(type, fn, capture);
   };
 }
 
