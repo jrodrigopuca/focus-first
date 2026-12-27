@@ -41,7 +41,7 @@ In a copy of this repository, after `npm install`:
 | Command | What it opens |
 |---|---|
 | `npm run dev` | The demo, on this computer |
-| `npm run tv` | A test page for a TV on the same network. Type the `Network` address in its browser |
+| `npm run tv` | A test page for a TV on the same network. Type the `Network` address in its browser. If arrows move a pointer there, the page has to be opened as an installed app |
 
 The rule was chosen with a [prototype](prototype/README.md) and a [lab](lab/README.md) that follows every arrow on thousands of generated screens.
 

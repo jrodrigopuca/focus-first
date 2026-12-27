@@ -86,6 +86,8 @@ test.describe('using a field', () => {
   const fakeList = (page) => page.evaluate(() => {
     const it = document.querySelector('#it'), { matches } = it; window.list = false;
     it.showPicker = () => { window.list = true; }; it.matches = (s) => (s === ':open' ? window.list : matches.call(it, s));
+    // An open list keeps the arrows. Outside macOS, they would change the value of a closed one.
+    addEventListener('keydown', (e) => { if (window.list) e.preventDefault(); });
   });
   test('list: Enter opens it, and arrows navigate again once something is chosen', async ({ page }) => {
     await open(page, FIELDS.list); await fakeList(page); await press(page, 'ArrowRight', 'Enter');
